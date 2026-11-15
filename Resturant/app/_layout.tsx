@@ -1,4 +1,4 @@
-import { DarkTheme, DefaultTheme, NavigationContainer, ThemeProvider } from '@react-navigation/native';
+import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -78,7 +78,6 @@ export default function RootLayout() {
   return (
     <>
      <StatusBar
-        translucent
         barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'}
       />
 
@@ -87,7 +86,8 @@ export default function RootLayout() {
         height: insets.top,
         backgroundColor: STATUS_BAR_BG
       }}/>
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    {/* Since SDK 56, expo-router no longer provides React Navigation's container, so this app's own navigators need one */}
+    <NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
 
         
             <Toast />
@@ -129,7 +129,7 @@ export default function RootLayout() {
          <Stack.Screen name="+not-found" component={NotFoundScreen} /> 
         
       </Stack.Navigator>
-    </ThemeProvider>
+    </NavigationContainer>
     <View style={{ height: insets.bottom, backgroundColor: STATUS_BAR_BG }} />
     </>
   );

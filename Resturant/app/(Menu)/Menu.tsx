@@ -492,7 +492,7 @@ const handleSendOrder = async () => {
                 </>
               )}
             </>
-          ) : null
+          ) : undefined
         }
       />
     </ThemedView>

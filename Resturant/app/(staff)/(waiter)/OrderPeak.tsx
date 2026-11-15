@@ -53,7 +53,7 @@ export default function OrderPeak() {
                                 Total: {orderDetails.total.toFixed(2)} ₪
                             </ThemedText>
                         </View>
-                    ) : null
+                    ) : undefined
                 }
             />
         </ThemedView>

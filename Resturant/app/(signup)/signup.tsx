@@ -2,7 +2,7 @@ import { ThemedText } from '@/components/ThemedText';
 import { ThemedView } from '@/components/ThemedView';
 import React, { useState } from 'react';
 import { TextInput, StyleSheet, Button, TouchableOpacity,Platform  } from 'react-native';
-import DateTimePicker from '@react-native-community/datetimepicker';
+import DateTimePicker, { DateTimePickerChangeEvent } from '@react-native-community/datetimepicker';
 import { useTheme } from '@react-navigation/native';
 import Logo from "@/components/ui/Logo";
 import axios from 'axios';
@@ -26,24 +26,29 @@ export default function Signup() {
     const { colors, dark: isDark } = useTheme();
 
 /**
- * Handles the change of the date selection from the date picker.
- * Updates both the display date and the formatted date of birth.
- * 
- * @param {any} event - The event triggered by the date picker.
- * @param {Date} [selectedDate] - The date selected by the user.
- *                                If a date is selected, the function updates the 
- *                                state with the formatted date in 'YYYY-MM-DD' format.
+ * Handles a date being selected in the date picker.
+ * Updates both the display date and the formatted date of birth that is sent to the server.
+ *
+ * @param {DateTimePickerChangeEvent} event - The event triggered by the date picker.
+ * @param {Date} selectedDate - The date selected by the user. It is stored
+ *                              in 'YYYY-MM-DD' format for the signup request.
  */
 
-    const handleDateChange = (event:any, selectedDate?:Date) => {
-        if (selectedDate) {
-            setDobDate(selectedDate);
-            
-            // ✅ Fix: Use toLocaleDateString() to prevent timezone issues
-            const formattedDate = selectedDate.toLocaleDateString('en-CA'); // YYYY-MM-DD format
-            setDob(formattedDate);
-        }
+    const handleDateChange = (event: DateTimePickerChangeEvent, selectedDate: Date) => {
+        setDobDate(selectedDate);
+
+        // ✅ Fix: Use toLocaleDateString() to prevent timezone issues
+        const formattedDate = selectedDate.toLocaleDateString('en-CA'); // YYYY-MM-DD format
+        setDob(formattedDate);
         setShowDatePicker(false); // Hide picker after selecting
+    };
+
+    /**
+     * Handles the date picker being dismissed (Cancel) without selecting a date.
+     * Keeps the previously selected date and hides the picker.
+     */
+    const handleDateDismiss = () => {
+        setShowDatePicker(false);
     };
 
     /**
@@ -146,7 +151,8 @@ export default function Signup() {
                     value={dobDate} // Default date
                     mode="date"
                     display={"spinner"} // 🔥 Now "spinner" on Android
-                    onChange={handleDateChange}
+                    onValueChange={handleDateChange}
+                    onDismiss={handleDateDismiss}
                     maximumDate={new Date()} // Prevent selecting future dates
                 />
             )}

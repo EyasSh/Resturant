@@ -1,13 +1,10 @@
-import { StyleSheet, ScrollView } from "react-native";
+import { StyleSheet, View } from "react-native";
 import { useState, useEffect } from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import TableNeedMessage from "@/components/ui/TableNeedMessage";
 import { NeedMessageProps, SelectedNeedMessages } from "@/Types/NeedMessageProps";
-import CurvedButton from "@/components/ui/CurvedButton";
 import { useRoute } from "@react-navigation/native";
 import { Connection } from "@/Data/Hub";
 import ShowMessageOnPlat from "@/components/ui/ShowMessageOnPlat";
+import { AppText, Button, Card, Chip, EmptyState, IconButton, IconTile, Screen, Section, spacing, useAppTheme } from "@/components/ds";
 
 /**
  * Component for managing user needs messages at a table.
@@ -25,6 +22,7 @@ export default function UserNeeds() {
     const route = useRoute();
     const {tableNumber} = route.params as {tableNumber: number};
     const hub = Connection.getHub();
+    const { colors } = useAppTheme();
     useEffect(() => {
         if(hub && hub.state === "Connected"){
            console.log("Hub is Connected fetching messages");
@@ -117,81 +115,61 @@ export default function UserNeeds() {
       
     
     
-    useEffect(() => {}, [selectedNeedMessages]);
+    const selected = selectedNeedMessages?.messages ?? [];
+    const toggle = (message: string) => (selected.includes(message) ? Remove(message) : Add(message));
+
     return (
-        <ThemedView style={styles.container}>
-            <ThemedView>
-                <ThemedText style={styles.needsText}>What do you need?</ThemedText>
-                {selectedNeedMessages?.messages && selectedNeedMessages.messages.map((msg, index) => (
-                    <ThemedView key={index} style={styles.messageBox}>
-                        <ThemedText key={index} style={styles.messageText}>
-                            {msg}
-                        </ThemedText>
-                        <CurvedButton title="Remove" action={() => Remove(msg)} style={{backgroundColor:"#fc9b00"}}/>
-                    </ThemedView>
-                ))}
+        <Screen
+            title="Call the waiter"
+            subtitle={`Table ${tableNumber} · Tap what you need`}
+            footer={
+                <Button
+                    title={selected.length ? `Notify waiter (${selected.length})` : "Notify waiter"}
+                    icon="notifications"
+                    size="lg"
+                    fullWidth
+                    disabled={!selected.length}
+                    onPress={() => { sendNeeds(selectedNeedMessages as SelectedNeedMessages) }}
+                />
+            }
+        >
+            <Section title="Quick requests">
+                {messages && messages.length > 0 ? (
+                    <View style={styles.chips}>
+                        {messages.map((msg, index) => (
+                            <Chip
+                                key={index}
+                                label={msg.message}
+                                selected={selected.includes(msg.message)}
+                                icon={selected.includes(msg.message) ? "checkmark" : "add"}
+                                onPress={() => toggle(msg.message)}
+                            />
+                        ))}
+                    </View>
+                ) : (
+                    <EmptyState icon="chatbubbles-outline" title="No quick requests" message="The restaurant hasn't set up any requests yet." />
+                )}
+            </Section>
 
-
-            </ThemedView>
-           
-               
-            <ThemedText style={styles.needsText}>Tell the waiter what you need via the quick messages</ThemedText>
-                <ScrollView  contentContainerStyle={styles.scrollView}>
-                
-                    {messages?.map((msg, index) => (
-                        <TableNeedMessage key={index} message={msg.message} handleClick={msg.handleClick} />
-                    ))}
-                        
-                </ScrollView>
-                <CurvedButton 
-                    action={()=>{sendNeeds(selectedNeedMessages as SelectedNeedMessages)}} 
-                    title="Notify Waiter"
-                    style={{backgroundColor:"#4800ff",marginBottom: 15}} 
-                 />
-        </ThemedView>
+            {selected.length > 0 && (
+                <Section title="Your request">
+                    <Card padded={false}>
+                        {selected.map((msg, index) => (
+                            <View key={index} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                                <IconTile icon="hand-left-outline" size={36} />
+                                <AppText variant="bodyStrong" style={styles.flex}>{msg}</AppText>
+                                <IconButton icon="close" variant="ghost" size={36} accessibilityLabel={`Remove ${msg}`} onPress={() => Remove(msg)} />
+                            </View>
+                        ))}
+                    </Card>
+                </Section>
+            )}
+        </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        display: "flex",
-        flex: 1,
-        flexDirection: "column",
-        flexWrap: "wrap",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 10, // Optional: gives spacing between messages
-        padding: 10,
-    },
-    needsText: {
-        fontSize: 25,
-        fontWeight: "bold",
-        padding: 10,
-        marginVertical: 5,
-        borderBottomWidth: 1,
-        borderBottomColor: "grey",
-        textAlign: "center",
-        lineHeight: 40,
-    },
-    messageBox: {
-        display: "flex",
-        flexDirection: "row",
-        justifyContent: "space-between",
-        alignItems: "center",
-        gap: 10,
-    },
-    
-    messageText: {
-        fontSize: 16,
-        fontWeight: "bold",
-        padding: 10,
-        borderRadius: 8,
-        marginVertical: 5,
-      },
-    scrollView: {
-        flexDirection: "row",
-        flexWrap: "wrap",
-        padding: 10,
-        gap : 10,
-    },
+    flex: { flex: 1 },
+    chips: { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xs, paddingHorizontal: spacing.sm },
 });

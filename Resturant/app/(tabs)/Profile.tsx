@@ -1,37 +1,28 @@
-import { Alert, StyleSheet, Image, Platform } from 'react-native';
-import { Collapsible } from '@/components/Collapsible';
-import { ExternalLink } from '@/components/ExternalLink';
-import ParallaxScrollView from '@/components/ParallaxScrollView';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
-import { IconSymbol } from '@/components/ui/IconSymbol';
+import { StyleSheet, View } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { useState, useEffect } from 'react';
+import { Ionicons } from '@expo/vector-icons';
 import LogoutButton from '@/components/LogoutButton';
+import { Connection } from '@/Data/Hub';
+import { AppText, Avatar, Card, IconTile, Screen, spacing, useAppTheme } from '@/components/ds';
 
 /**
- * Profile component displays the user's profile information.
- * 
- * This component fetches the user's name from AsyncStorage and displays it.
- * If the user's name is not found, it defaults to 'Guest'.
- * 
- * @returns A ThemedView containing a welcome message and the user's name.
+ * Profile displays the logged-in customer's account details and the logout button.
+ *
+ * The user's name and email are read from AsyncStorage; "Guest" is shown when they are missing.
  */
 export default function Profile() {
-  const [name, setName] = useState(null);
-  const [Email, setEmail] = useState(null);
+  const [name, setName] = useState<string | null>(null);
+  const [Email, setEmail] = useState<string | null>(null);
+  const { colors } = useAppTheme();
 
   useEffect(() => {
   /**
-   * Fetches the user's name from AsyncStorage and sets it to the component's
-   * state. If the user's name is not found, it defaults to 'Guest'.
-   * 
-   * @returns {Promise<void>}
+   * Fetches the user's name and email from AsyncStorage and sets them in the component's state.
    */
     const fetchUser = async () => {
       try {
         const user = await AsyncStorage.getItem('user');
-        
         if (user) {
           const parsedUser = JSON.parse(user);
           setName(parsedUser?.name ?? 'Guest');
@@ -46,43 +37,42 @@ export default function Profile() {
 
     fetchUser();
   }, []);
- 
 
+  const rows: { icon: keyof typeof Ionicons.glyphMap; label: string; value: string }[] = [
+    { icon: 'person-outline', label: 'Name', value: name ?? 'Guest' },
+    { icon: 'mail-outline', label: 'Email', value: Email ?? 'Guest' },
+  ];
 
   return (
-    <ThemedView style={styles.titleContainer}>
-      <ThemedText style={styles.text}>Welcome to the Profile page</ThemedText>
-      <ThemedText style={styles.text}>{name ? name : 'Guest'}</ThemedText>
-      <ThemedText style={styles.text}>{Email ? Email : 'Guest' }</ThemedText>
-      <LogoutButton action={function (): void | Promise<void> | null {
-        throw new Error('Function not implemented.');
-      } } />
-    </ThemedView>
+    <Screen edges={['top']}>
+      <View style={styles.hero}>
+        <Avatar name={name} size={96} />
+        <AppText variant="title" center>{name ?? 'Guest'}</AppText>
+        <AppText color="textMuted" center>{Email ?? ''}</AppText>
+      </View>
+
+      <Card padded={false}>
+        {rows.map((row, i) => (
+          <View key={row.label} style={[styles.row, i > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+            <IconTile icon={row.icon} size={40} />
+            <View style={styles.rowText}>
+              <AppText variant="caption">{row.label}</AppText>
+              <AppText variant="bodyStrong" numberOfLines={1}>{row.value}</AppText>
+            </View>
+          </View>
+        ))}
+      </Card>
+
+      <View style={styles.logout}>
+        <LogoutButton full action={async () => { await Connection.getHub()?.stop(); }} />
+      </View>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  headerImage: {
-    color: '#808080',
-    bottom: -90,
-    left: -35,
-    position: 'absolute',
-  },
-  titleContainer: {
-    flexDirection: 'column',
-    gap: 8,
-    height: '100%',
-    width: '100%',
-    alignItems: 'center',
-    justifyContent: 'center',
-  },
-  text:{
-    fontSize: 25,
-    fontWeight: 'bold',
-    height: '10%',
-    width: 'auto',
-    paddingTop: 40,
-    flexShrink: 1,
-  
-  },
+  hero: { alignItems: 'center', gap: spacing.xs, marginBottom: spacing.lg, marginTop: spacing.lg },
+  row: { flexDirection: 'row', alignItems: 'center', gap: spacing.md, padding: spacing.md },
+  rowText: { flex: 1, gap: 2 },
+  logout: { marginTop: spacing.lg },
 });

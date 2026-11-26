@@ -1,33 +1,26 @@
-import ThemedInput from '@/components/ThemedInput';
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
-import CurvedButton from '@/components/ui/CurvedButton';
 import React,{ useState} from 'react';
-import { StyleSheet } from 'react-native';
-import Logo from '@/components/ui/Logo';
+import { StyleSheet, View } from 'react-native';
 import axios from 'axios';
 import ip from '@/Data/Addresses';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import { NavigationProp } from '@/Routes/NavigationTypes';
 import { useNavigation } from '@react-navigation/native';
-import ShowMessageOnPlat from '@/components/ui/ShowMessageOnPlat';
+import { AppText, Button, IconTile, Screen, TextField, spacing } from '@/components/ds';
 
 /**
  * Component for the owner login screen
- * 
+ *
  * @remarks
- * This component is navigated to when the user clicks on the "Owner Login" button on the login screen.
- * The component renders a logo, two input fields for the email and password, a login button, and a sign up button.
- * When the user clicks on the login button, the email and password are sent to the server to be validated.
- * If the validation is successful, the user is navigated to the Owner screen.
- * If the validation fails, the user is shown an alert with the error message.
- * When the user clicks on the sign up button, the user is navigated to the Owner Signup screen.
- * 
+ * Reached from the staff terminal. The owner enters email and password; on success the token and owner data
+ * are saved in AsyncStorage and the Owner screen opens. On failure an alert shows the error.
+ * The owner can also go to the Owner Signup screen.
+ *
  * @returns the Owner Login component
  */
 export default function OwnerLogin() {
     const [email,setEmail] = useState<string>('');
     const [password,setPassword] = useState<string>('');
+    const [loading, setLoading] = useState(false);
     const navigation = useNavigation<NavigationProp>();
     /**
      * Handles the login process for the owner.
@@ -43,12 +36,12 @@ export default function OwnerLogin() {
                 alert("Please fill all the fields");
                 return;
             }
+            setLoading(true);
             const res = await axios.post(`http://${ip.julian}:5256/api/owner`,{
                 email: email,
                 password: password
             })
             if(res && res.status===200){
-                
                 await AsyncStorage.setItem('token', res.headers['x-auth-token']);
                 await AsyncStorage.setItem("owner",JSON.stringify(res.data.owner))
                 navigation.navigate("Owner");
@@ -57,50 +50,30 @@ export default function OwnerLogin() {
         catch(e){
             alert(e);
         }
+        finally {
+            setLoading(false);
+        }
     }
     return (
-        <ThemedView style={styles.container}>
-            <ThemedText style={styles.text}>Owner Login</ThemedText>
-            <ThemedInput
-                placeholder="Email"
-                type='email-address'
-                value={email}
-                action={(text) => setEmail(text)}
-             />
-            <ThemedInput
-                placeholder="Password"
-                type='password'
-                value={password}
-                action={(text) => setPassword(text)}
-                />
-                <CurvedButton
-                title="Login"
-                action={async() => await handleLogin()}
-                style={{backgroundColor:"rgb(153, 0, 255)"}}
-                 />
-                <CurvedButton title="Sign Up" 
-                action={()=>navigation.navigate("OwnerSignup")} 
-                style={{backgroundColor:"rgb(1, 119, 80)"}} />
-        </ThemedView>
+        <Screen>
+            <View style={styles.head}>
+                <IconTile icon="briefcase" tone="gradient" size={64} />
+                <AppText variant="title">Owner sign in</AppText>
+                <AppText color="textMuted">Manage your restaurant from one place.</AppText>
+            </View>
+            <TextField label="Email" icon="mail-outline" keyboardType="email-address" placeholder="you@restaurant.com" value={email} onChangeText={setEmail} />
+            <TextField label="Password" icon="lock-closed-outline" secure placeholder="Your password" value={password} onChangeText={setPassword} returnKeyType="go" onSubmitEditing={handleLogin} />
+            <Button title="Sign in" iconRight="arrow-forward" size="lg" fullWidth loading={loading} onPress={handleLogin} style={styles.cta} />
+            <View style={styles.signupRow}>
+                <AppText color="textMuted">New restaurant?</AppText>
+                <Button title="Create owner account" variant="ghost" size="sm" onPress={() => navigation.navigate("OwnerSignup")} />
+            </View>
+        </Screen>
     );
 }
 
-
 const styles = StyleSheet.create({
-    container:{
-        display: 'flex',
-        flexDirection: 'column',
-        alignItems: 'center',
-        justifyContent: 'center',
-        padding: 20,
-        height: '100%',
-        width: '100%',
-        gap:25,
-    },
-    text:{
-        fontSize: 25,
-        fontWeight: 'bold',
-        height: 'auto',
-        width: 'auto',
-    },
+    head: { gap: spacing.xs, marginBottom: spacing.md },
+    cta: { marginTop: spacing.xs },
+    signupRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center' },
 });

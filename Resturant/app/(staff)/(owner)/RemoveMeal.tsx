@@ -1,26 +1,23 @@
 import { useState, useEffect } from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import { StyleSheet, ToastAndroid} from "react-native";
+import { StyleSheet, View } from "react-native";
 import axios from "axios";
 import ip from "@/Data/Addresses";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import router from "expo-router";
-import { ScrollView } from "react-native-gesture-handler";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { Meal } from "../../(Menu)/Menu";
-import CurvedButton from "@/components/ui/CurvedButton";
+import MealImage from "@/components/MealImage";
 import ShowMessageOnPlat from "@/components/ui/ShowMessageOnPlat";
+import { AppText, Card, EmptyState, IconButton, Screen, radius, spacing, useAppTheme } from "@/components/ds";
 
 /**
  * Component for removing meals from the database and AsyncStorage.
  * Fetches meals from AsyncStorage when mounted and displays them in a list.
- * Each meal has a remove button that calls the RemoveMealFromDbAndStorage function.
+ * Each meal (with its picture) has a remove button that calls the RemoveMealFromDbAndStorage function.
  * If the meal is removed successfully, the UI is updated to reflect the change.
  * If there are no meals available, displays a "No meals available" message.
  */
 export default function RemoveMeal() {
     const [meals, setMeals] = useState<Meal[]>([]);
+    const { colors } = useAppTheme();
 /**
  * Removes a meal from the database and AsyncStorage by its ID.
  * 
@@ -50,7 +47,7 @@ export default function RemoveMeal() {
                 "x-auth-token": token,
             }});
             if (res && res.status === 200) {
-                ShowMessageOnPlat(`${mealToRemove.mealName} removed successfully!\nPrice: ${mealToRemove.price}`);
+                ShowMessageOnPlat(`${mealToRemove.mealName} removed`, "success");
             }
             // ✅ Remove meal from array
             const updatedMeals = meals.filter(meal => meal.mealId !== mealId);
@@ -85,6 +82,7 @@ export default function RemoveMeal() {
                         mealName: meal.mealName || "",
                         price: typeof meal.price === "number" ? meal.price : 0, // Ensure price is a number
                         category: meal.category || "",
+                        imageUrl: meal.imageUrl ?? null,
                     }));
     
                     setMeals(parsedMeals);
@@ -98,76 +96,30 @@ export default function RemoveMeal() {
     }, []);
     
     return (
-    <GestureHandlerRootView style={{ flex: 1 }}>
-        <ThemedView style={styles.container}>
-            <ScrollView contentContainerStyle={styles.scrollContainer}>
+        <Screen title="Remove meal" subtitle="Removed meals disappear from the menu right away.">
             {meals.length > 0 ? (
-        meals.map((meal) => (
-            <ThemedView key={meal.mealId} style={styles.mealItem}>
-                <ThemedView>
-                <ThemedText style={styles.mealName}>{meal.mealName}</ThemedText>
-                <ThemedText style={styles.mealName}>{meal.category}</ThemedText>
-                </ThemedView>
-                <ThemedText style={styles.mealPrice}>${meal.price.toFixed(2)}</ThemedText>
-                
-                <CurvedButton
-                    style={styles.removeButton}
-                    action={() => RemoveMealFromDbAndStorage(meal.mealId)}
-                    title="Remove"
-                />
-
-            </ThemedView>
-        ))
-    ) : (
-        <ThemedText style={styles.text}>No meals available</ThemedText>
-    )}
-            </ScrollView>
-        </ThemedView>
-    </GestureHandlerRootView>
+                <Card padded={false}>
+                    {meals.map((meal, index) => (
+                        <View key={meal.mealId} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                            <MealImage mealName={meal.mealName} imageUrl={meal.imageUrl} style={styles.image} />
+                            <View style={styles.flex}>
+                                <AppText variant="bodyStrong" numberOfLines={1}>{meal.mealName}</AppText>
+                                <AppText variant="caption">{meal.category}</AppText>
+                                <AppText variant="label" color="primary">{meal.price.toFixed(2)} ₪</AppText>
+                            </View>
+                            <IconButton icon="trash-outline" variant="danger" accessibilityLabel={`Remove ${meal.mealName}`} onPress={() => RemoveMealFromDbAndStorage(meal.mealId)} />
+                        </View>
+                    ))}
+                </Card>
+            ) : (
+                <EmptyState icon="fast-food-outline" title="No meals available" message="Meals you add will show up here." />
+            )}
+        </Screen>
     );
 }
-const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        alignItems: "center",
-        justifyContent: "center",
-        width: "100%",
-        paddingVertical: 25,
-    },
-    scrollContainer: {
-        flexGrow: 1, // Ensures ScrollView content expands properly
-        paddingVertical: 10,
-    },
-    mealItem: {
-        flexDirection: "row",
-        alignItems: "center",
-        justifyContent: "space-between",
-        paddingVertical: 12,
-        paddingHorizontal: 15,
-        borderBottomWidth: 1,  // ✅ Adds an HR-like separator
-        borderBottomColor: "#ccc", // ✅ Light gray line between items
-        width: "100%",
-    },
-    mealName: {
-        fontSize: 18,
-        fontWeight: "bold",
-        flex: 1, // ✅ Allows text to take available space
-    },
-    mealPrice: {
-        fontSize: 16,
-        marginRight: 10, // ✅ Provides spacing between price and button
-    },
-    removeButton: {
-        paddingHorizontal: 10,
-        paddingVertical: 5,
-        borderRadius: 5,
-        backgroundColor: "#e74c3c", // ✅ Matches previous remove button color
-    },
-    text: {
-        fontSize: 20,
-        fontWeight: "bold",
-        textAlign: "center",
-        marginTop: 50,
-    },
-});
 
+const styles = StyleSheet.create({
+    flex: { flex: 1, gap: 2 },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm },
+    image: { width: 60, height: 60, borderRadius: radius.sm },
+});

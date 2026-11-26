@@ -1,40 +1,22 @@
-import { Link, Stack } from 'expo-router';
-import { StyleSheet } from 'react-native';
-
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
 import React from 'react';
+import { useNavigation } from '@react-navigation/native';
+import { NavigationProp } from '@/Routes/NavigationTypes';
+import { Button, EmptyState, Screen } from '@/components/ds';
 
 /**
- * NotFoundScreen is a React component that displays a message indicating
- * that the requested screen does not exist. It provides a link for users
- * to navigate back to the home screen. The component utilizes ThemedText
- * and ThemedView for consistent styling across the application.
+ * NotFoundScreen tells the user that the requested screen does not exist
+ * and offers a way back to the login screen.
  */
-
 export default function NotFoundScreen() {
+  const navigation = useNavigation<NavigationProp>();
   return (
-    <>
-      <Stack.Screen options={{ title: 'Oops!' }} />
-      <ThemedView style={styles.container}>
-        <ThemedText type="title">This screen doesn't exist.</ThemedText>
-        <Link href="/" style={styles.link}>
-          <ThemedText type="link">Go to home screen!</ThemedText>
-        </Link>
-      </ThemedView>
-    </>
+    <Screen>
+      <EmptyState
+        icon="compass-outline"
+        title="This screen doesn't exist"
+        message="The page you were looking for isn't here."
+        action={<Button title="Go to the start" icon="home-outline" onPress={() => navigation.reset({ index: 0, routes: [{ name: 'Login' }] })} />}
+      />
+    </Screen>
   );
 }
-
-const styles = StyleSheet.create({
-  container: {
-    flex: 1,
-    alignItems: 'center',
-    justifyContent: 'center',
-    padding: 20,
-  },
-  link: {
-    marginTop: 15,
-    paddingVertical: 15,
-  },
-});

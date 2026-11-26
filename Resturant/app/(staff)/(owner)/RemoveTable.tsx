@@ -1,13 +1,10 @@
 import { useState, useEffect } from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import { StyleSheet } from "react-native";
+import { ActivityIndicator, StyleSheet, View } from "react-native";
 import axios from "axios";
 import ip from "@/Data/Addresses";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ScrollView } from "react-native-gesture-handler";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
-import CurvedButton from "@/components/ui/CurvedButton";
+import TableIcon from "@/components/ui/TableIcon";
+import { AppText, Badge, Card, EmptyState, IconButton, Screen, spacing, useAppTheme } from "@/components/ds";
 
 export type Table = {
     id: string;
@@ -22,14 +19,14 @@ export type Table = {
 /**
  * A page for the owner to remove tables from the database.
  * The page will fetch the current list of tables and display them
- * in a scrollable list, with each item containing the table number,
- * capacity, window side status, and occupied status. The owner can
- * delete a table by tapping the "Remove" button next to it.
+ * as cards with the table number, capacity, window side and occupied status.
+ * The owner can delete a table with the trash button on its card.
  * The page will also display a message if no tables are available.
  */
 export default function RemoveTable() {
     const [tables, setTables] = useState<Table[]>([]);
     const [loading, setLoading] = useState<boolean>(true);
+    const { colors } = useAppTheme();
 
     useEffect(() => {
         /**
@@ -97,76 +94,39 @@ export default function RemoveTable() {
     };
 
     return (
-        <GestureHandlerRootView style={{ flex: 1 }}>
-            <ScrollView contentContainerStyle={styles.scrollContainer} showsVerticalScrollIndicator={false}>
-            <ThemedView style={styles.container}>
-                <ThemedText style={styles.text}>Remove Table</ThemedText>
-                
-                    {loading ? (
-                        <ThemedText>Loading...</ThemedText>
-                    ) : Array.isArray(tables) && tables.length > 0 ? (
-                        tables.map((table) => (
-                            <ThemedView key={table.id} style={styles.tableItem}>
-                                <ThemedText style={styles.tableText}>Table {table.tableNumber}</ThemedText>
-                                <ThemedText style={styles.tableText}>Capacity: {table.capacity}</ThemedText>
-                                <ThemedText style={styles.tableText}>
-                                    {table.isWindowSide ? "Window Side" : "Not Window Side"}
-                                </ThemedText>
-                                <ThemedText style={styles.tableText}>
-                                    {table.isOccupied ? "Occupied" : "Not Occupied"}
-                                </ThemedText>
-                                <CurvedButton
-                                    action={() => handleDelete(table.tableNumber)}
-                                    title={"Remove"}
-                                    style={{ backgroundColor: "red" }}
-                                />
-                            </ThemedView>
-                        ))
-                    ) : (
-                        <ThemedText>No tables available.</ThemedText>
-                    )}
-                
-                </ThemedView>
-            </ScrollView>
-        </GestureHandlerRootView>
+        <Screen title="Remove table" subtitle="Removing a table renumbers the ones after it.">
+            {loading ? (
+                <ActivityIndicator color={colors.primary} style={styles.loader} />
+            ) : Array.isArray(tables) && tables.length > 0 ? (
+                tables.map((table) => (
+                    <Card key={table.id}>
+                        <View style={styles.row}>
+                            <View style={[styles.art, { backgroundColor: colors.primarySoft }]}>
+                                <TableIcon size={40} colors={colors.gradient} />
+                            </View>
+                            <View style={styles.flex}>
+                                <AppText variant="subheading">Table {table.tableNumber}</AppText>
+                                <View style={styles.badges}>
+                                    <Badge label={`${table.capacity} seats`} icon="people-outline" />
+                                    <Badge label={table.isWindowSide ? "Window" : "Inside"} icon={table.isWindowSide ? "sunny-outline" : "home-outline"} />
+                                    <Badge label={table.isOccupied ? "Occupied" : "Free"} tone={table.isOccupied ? "danger" : "success"} dot />
+                                </View>
+                            </View>
+                            <IconButton icon="trash-outline" variant="danger" accessibilityLabel={`Remove table ${table.tableNumber}`} onPress={() => handleDelete(table.tableNumber)} />
+                        </View>
+                    </Card>
+                ))
+            ) : (
+                <EmptyState icon="grid-outline" title="No tables" message="Tables you add will show up here." />
+            )}
+        </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1, // Ensures full screen usage
-        alignItems: "center",
-        justifyContent: "center",
-        width: "100%",
-    },
-    scrollContainer: {
-        alignItems: "center",
-        width: "100%", // Ensures ScrollView is as wide as ThemedView
-    },
-    text: {
-        fontSize: 25,
-        fontWeight: "bold",
-        marginTop: 50,
-    },
-    tableItem: {
-        flexDirection: "column",
-        padding: 20,
-        marginVertical: 10,
-        borderRadius: 10,
-        borderColor: "#351fff",
-        borderWidth: 1,
-        width: "70%",
-        alignItems: "center",
-        shadowColor: "#351fff",
-        shadowOffset: { width: 5, height: 5 },
-        shadowOpacity: 1,
-        shadowRadius: 10,
-        elevation: 15, // Required for Android shadow
-    },
-    tableText: {
-        fontSize: 20,
-        textAlign: "center",
-        fontWeight: "bold",
-        padding: 10,
-    },
+    flex: { flex: 1, gap: spacing.xs },
+    loader: { marginTop: spacing.xxl },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+    art: { width: 56, height: 56, borderRadius: 16, alignItems: "center", justifyContent: "center" },
+    badges: { flexDirection: "row", flexWrap: "wrap", gap: 6 },
 });

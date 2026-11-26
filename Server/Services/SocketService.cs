@@ -31,6 +31,7 @@ public interface IHubService
     Task ReceiveOrderReadyMessage(Order order, int tableNumber);
     Task ReceiveMessagesToWaiter(string[] msgs);
     Task ReceiveSuccessOrFail(string message);
+    Task UserNeedDeleted(int tableNumber, string message);
 }
 
 /// <summary>
@@ -384,6 +385,27 @@ public class SocketService : Hub<IHubService>
         // Only send to the caller (the waiter who asked)
         await Clients.Caller.SendOrder(order);
         Console.WriteLine($"Order for Table {tableNumber} sent to waiter.");
+    }
+
+    /// <summary>
+    /// Removes one need message of a table once the waiter has served it,
+    /// and tells every client so their lists drop it too.
+    /// </summary>
+    /// <param name="tableNumber">The table the need belongs to.</param>
+    /// <param name="message">The need message that was served.</param>
+    public async Task DeleteUserNeed(int tableNumber, string message)
+    {
+        var key = tableNumber.ToString();
+        // Retry if another waiter changed the same table's needs at the same moment
+        while (tableToNeeds.TryGetValue(key, out var needs))
+        {
+            var remaining = (needs.messages ?? Array.Empty<string>()).Where(m => m != message).ToArray();
+            bool updated = remaining.Length == 0
+                ? tableToNeeds.TryRemove(new KeyValuePair<string, SelectedNeedMessages>(key, needs))
+                : tableToNeeds.TryUpdate(key, new SelectedNeedMessages { TableNumber = tableNumber, messages = remaining }, needs);
+            if (updated) break;
+        }
+        await Clients.All.UserNeedDeleted(tableNumber, message);
     }
 
     /// <summary>

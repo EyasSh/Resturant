@@ -1,22 +1,20 @@
-import { ThemedView } from '@/components/ThemedView';
 import React, { useState, useEffect } from 'react';
-import { StyleSheet,  Dimensions , ScrollView } from 'react-native';
+import { ActivityIndicator, StyleSheet, View, useWindowDimensions } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import TableCard from '@/components/TableCard';
 import axios from 'axios';
 import ip from '@/Data/Addresses';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as signalR from '@microsoft/signalr';
-import LogoutButton from '@/components/LogoutButton';
 import { TableProps } from '@/components/TableCard';
 import { useNavigation } from '@react-navigation/native';
 import { NavigationProp } from '@/Routes/NavigationTypes';
 import { Order } from "@/Types/Order";
 import { Connection } from '@/Data/Hub';
 import ShowMessageOnPlat from '@/components/ui/ShowMessageOnPlat';
-import CurvedButton from '@/components/ui/CurvedButton';
-const screenWidth = Dimensions.get("window").width;
-const numColumns = screenWidth > 600 ? 3 : 2;
-const cardWidth = Math.max((screenWidth / numColumns) - 30, 150);
+import GradientBackground from '@/components/ui/GradientBackground';
+import { AppText, Avatar, Badge, Button, Card, EmptyState, IconTile, Screen, Section, spacing, useAppTheme } from '@/components/ds';
+const GRID_GAP = spacing.sm;
 
 /**
  * The main page of the application, displaying a grid of table cards.
@@ -36,6 +34,11 @@ export default function MainPage() {
   const [userId, setUserId] = useState<string>("");
   const [userName, setUserName] = useState<string>("");
   const navigation = useNavigation<NavigationProp>();
+  const { colors } = useAppTheme();
+  // Two columns on phones, three on tablets, filling the width between the screen paddings
+  const { width: screenWidth } = useWindowDimensions();
+  const numColumns = screenWidth > 600 ? 3 : 2;
+  const cardWidth = (screenWidth - spacing.lg * 2 - GRID_GAP * (numColumns - 1)) / numColumns;
 
   useEffect(() => {
   /**
@@ -263,15 +266,67 @@ useEffect(() => {
     }
   };
 
+  const myTable = tables.find((t) => t.isOccupied && t.userId === userId);
+  const freeCount = tables.filter((t) => !t.isOccupied).length;
+  const hour = new Date().getHours();
+  const greeting = hour < 12 ? "Good morning" : hour < 18 ? "Good afternoon" : "Good evening";
+  const firstName = userName.split(" ")[0];
+
   return (
-    <ThemedView style={styles.wrapper}>
-      <LogoutButton action={async () => await signalRConnection?.stop()} />
-      <CurvedButton title="View Menu" action={() => navigation.navigate("Menu",{tableNumber: -1})}
-        style={{backgroundColor:"rgb(153, 0, 255)", alignSelf:"center",marginTop:10}}/>
-      <ScrollView contentContainerStyle={styles.container} showsVerticalScrollIndicator={true}>
-        <ThemedView style={styles.gridContainer}>
-          {signalRConnection != null && tables.length > 0 &&
-            tables.map((table, index) => (
+    <Screen edges={["top"]} right={<Avatar name={userName} />}>
+      <View style={styles.header}>
+        <AppText variant="caption">{greeting}{firstName ? "," : ""}</AppText>
+        <AppText variant="title">{firstName || "Welcome"}</AppText>
+      </View>
+
+      {/* Menu banner */}
+      <Card padded={false} style={[styles.bannerCard, { backgroundColor: colors.gradient[1] }]} onPress={() => navigation.navigate("Menu", { tableNumber: -1 })} accessibilityLabel="Browse the menu">
+        <View style={styles.banner}>
+          <GradientBackground colors={colors.gradient} />
+          <View style={styles.bannerText}>
+            <AppText variant="overline" style={styles.onGradientSoft}>Hungry?</AppText>
+            <AppText variant="heading" style={styles.onGradient}>{"Browse today's menu"}</AppText>
+            <AppText variant="caption" style={styles.onGradientSoft}>See every dish before you sit down</AppText>
+          </View>
+          <View style={styles.bannerIcon}>
+            <Ionicons name="fast-food" size={34} color="#FFFFFF" />
+          </View>
+        </View>
+      </Card>
+
+      {/* The customer's own table */}
+      {myTable && (
+        <Card highlighted>
+          <View style={styles.myTable}>
+            <IconTile icon="checkmark-circle" tone="success" size={44} />
+            <View style={styles.flex}>
+              <AppText variant="subheading">{`You're at table ${myTable.tableNumber}`}</AppText>
+              <AppText variant="caption">Order food or call your waiter</AppText>
+            </View>
+          </View>
+          <View style={styles.myTableActions}>
+            <Button title="Order" icon="restaurant-outline" size="sm" onPress={() => navigation.navigate("Menu", { tableNumber: myTable.tableNumber })} />
+            <Button title="Call waiter" icon="notifications-outline" variant="secondary" size="sm" onPress={() => navigation.navigate("UserNeeds", { tableNumber: myTable.tableNumber })} />
+          </View>
+        </Card>
+      )}
+
+      <Section
+        title="Tables"
+        right={signalRConnection != null && tables.length > 0 ? <Badge label={`${freeCount} free`} tone="success" dot /> : undefined}
+      >
+        {signalRConnection == null ? (
+          <Card>
+            <View style={styles.connecting}>
+              <ActivityIndicator color={colors.primary} />
+              <AppText color="textMuted">Connecting to the restaurant...</AppText>
+            </View>
+          </Card>
+        ) : tables.length === 0 ? (
+          <EmptyState icon="grid-outline" title="No tables yet" message="The restaurant hasn't added any tables." />
+        ) : (
+          <View style={styles.grid}>
+            {tables.map((table, index) => (
               <TableCard
                 key={index}
                 width={cardWidth}
@@ -286,15 +341,25 @@ useEffect(() => {
                 onLeaveTable={async (tableNumber) => await handleLeaveTable(tableNumber)}
               />
             ))}
-        </ThemedView>
-      </ScrollView>
-    </ThemedView>
+          </View>
+        )}
+      </Section>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  wrapper: { flex: 1, paddingTop: 50 },
-  container: { paddingTop: 20, paddingHorizontal: 20, paddingBottom: 20 },
-  gridContainer: { flexDirection: 'row', flexWrap: 'wrap', justifyContent: 'space-between', gap: 15 },
-  text:{ fontSize: 25, fontWeight: 'bold', height: 'auto', width: 'auto' },
+  flex: { flex: 1 },
+  header: { marginBottom: spacing.xs },
+  // No border, and a gradient-colored background, so no card edge shows around the gradient
+  bannerCard: { borderWidth: 0 },
+  banner: { flexDirection: "row", alignItems: "center", padding: spacing.lg, minHeight: 120 },
+  bannerText: { flex: 1, gap: 4 },
+  bannerIcon: { width: 64, height: 64, borderRadius: 32, alignItems: "center", justifyContent: "center", backgroundColor: "rgba(255,255,255,0.2)" },
+  onGradient: { color: "#FFFFFF" },
+  onGradientSoft: { color: "rgba(255,255,255,0.85)" },
+  myTable: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  myTableActions: { flexDirection: "row", gap: spacing.xs, marginTop: spacing.md },
+  connecting: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  grid: { flexDirection: "row", flexWrap: "wrap", gap: GRID_GAP },
 });

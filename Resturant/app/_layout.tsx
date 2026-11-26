@@ -1,4 +1,14 @@
-import { DarkTheme, DefaultTheme, NavigationContainer } from '@react-navigation/native';
+import { NavigationContainer } from '@react-navigation/native';
+import { NavigationThemes } from '@/constants/Colors';
+import {
+  PlusJakartaSans_400Regular,
+  PlusJakartaSans_500Medium,
+  PlusJakartaSans_600SemiBold,
+  PlusJakartaSans_700Bold,
+  PlusJakartaSans_800ExtraBold,
+} from '@expo-google-fonts/plus-jakarta-sans';
+import { toastConfig } from '@/components/ui/ToastConfig';
+import { Ionicons } from '@expo/vector-icons';
 import { useFonts } from 'expo-font';
 import { Stack } from 'expo-router';
 import * as SplashScreen from 'expo-splash-screen';
@@ -31,8 +41,7 @@ import AddQuickMessage from './(staff)/(owner)/AddQuickMessage';
 import Toast from 'react-native-toast-message';
 import RemoveQuickMessage from './(staff)/(owner)/RemoveQuickMessage';
 import PeakNeeds from './(staff)/(waiter)/PeakNeeds';
-import {StatusBar,SafeAreaView, View } from 'react-native';
-import { useSafeAreaInsets } from 'react-native-safe-area-context'
+import { StatusBar } from 'react-native';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 
 
@@ -52,10 +61,15 @@ SplashScreen.preventAutoHideAsync();
 export default function RootLayout() {
   const colorScheme = useColorScheme();
   const [loaded] = useFonts({
+    PlusJakartaSans_400Regular,
+    PlusJakartaSans_500Medium,
+    PlusJakartaSans_600SemiBold,
+    PlusJakartaSans_700Bold,
+    PlusJakartaSans_800ExtraBold,
+    // Preloaded so icons never flash empty on the first screen
+    ...Ionicons.font,
   });
   const Stack = createStackNavigator();
-  const insets = useSafeAreaInsets();
-  const STATUS_BAR_BG= colorScheme === 'dark' ? '#121212' : '#eee';
   useEffect(() => {
     if (loaded) {
       SplashScreen.hideAsync();
@@ -80,18 +94,11 @@ export default function RootLayout() {
      <StatusBar
         barStyle={colorScheme === 'dark' ? 'light-content' : 'dark-content'}
       />
-
-      {/* this view sits under the status bar */}
-      <View style={{
-        height: insets.top,
-        backgroundColor: STATUS_BAR_BG
-      }}/>
     {/* Since SDK 56, expo-router no longer provides React Navigation's container, so this app's own navigators need one */}
-    <NavigationContainer theme={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <NavigationContainer theme={colorScheme === 'dark' ? NavigationThemes.dark : NavigationThemes.light}>
 
         
-            <Toast />
-      <Stack.Navigator>
+      <Stack.Navigator screenOptions={{ headerShown: false, cardStyle: { flex: 1 } }}>
         {/* Login is the initial screen */}
         <Stack.Screen 
         name="Login"
@@ -130,7 +137,8 @@ export default function RootLayout() {
         
       </Stack.Navigator>
     </NavigationContainer>
-    <View style={{ height: insets.bottom, backgroundColor: STATUS_BAR_BG }} />
+    {/* Last, so toasts float above every screen */}
+    <Toast config={toastConfig} topOffset={56} />
     </>
   );
 }

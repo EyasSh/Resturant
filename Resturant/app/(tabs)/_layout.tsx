@@ -1,55 +1,59 @@
 import React from 'react';
 import { Platform } from 'react-native';
-import { HapticTab } from '@/components/HapticTab';
-import { IconSymbol } from '@/components/ui/IconSymbol';
-import TabBarBackground from '@/components/ui/TabBarBackground';
-import { Colors } from '@/constants/Colors';
-import { useColorScheme } from '@/hooks/useColorScheme';
-import MainPage from './Home';
-import ProfilePage from './Profile';
+import { Ionicons } from '@expo/vector-icons';
 import { createBottomTabNavigator } from '@react-navigation/bottom-tabs';
+import { HapticTab } from '@/components/HapticTab';
+import { fonts, useAppTheme } from '@/components/ds';
+import MainPage from './Home';
 import Profile from './Profile';
+
 const Tab = createBottomTabNavigator();
+
 /**
- * TabLayout is a navigator for the bottom tab bar.
- * It has two tabs: Home and Profile.
- * The Home tab displays the main page of the app.
- * The Profile tab displays the user's profile information.
- * The tab bar uses the tint color of the current color scheme.
- * The header is hidden.
- * On iOS, the tab bar is positioned at the bottom of the screen.
- * On Android, the tab bar is positioned at the bottom of the screen.
+ * TabLayout is the customer's bottom tab navigator with two tabs:
+ * Home (tables and the menu) and Profile (account and logout).
+ * Icons switch from outline to filled when their tab is active.
  */
 export default function TabLayout() {
-  const colorScheme = useColorScheme();
+  const { colors } = useAppTheme();
 
   return (
     <Tab.Navigator
-    screenOptions={{
-      tabBarActiveTintColor: Colors[colorScheme ?? 'light'].tint,
-      headerShown: false,
-      tabBarStyle: Platform.select({
-        ios: { position: 'absolute' },
-        default: {},
-      }),
-    }}
-  >
-    <Tab.Screen 
-      name="Home" 
-      component={MainPage} 
-      options={{ 
-        title: 'Home',
-        tabBarIcon: ({ color }) => <IconSymbol size={28} name="house.fill" color={color} /> 
-      }} 
-    />
-    <Tab.Screen
-      name="Profile"
-      component={Profile}
-      options={{
-        title: 'Profile',
-        tabBarIcon: ({ color }) => <IconSymbol size={28} name="person.fill" color={color} />,
+      screenOptions={{
+        headerShown: false,
+        tabBarButton: HapticTab,
+        tabBarActiveTintColor: colors.primary,
+        tabBarInactiveTintColor: colors.textSubtle,
+        tabBarLabelStyle: { fontFamily: fonts.semibold, fontSize: 12 },
+        tabBarStyle: {
+          backgroundColor: colors.surface,
+          borderTopWidth: 0,
+          height: Platform.select({ ios: 88, default: 68 }),
+          paddingTop: 8,
+          elevation: 12,
+          shadowColor: colors.text,
+          shadowOpacity: 0.06,
+          shadowRadius: 16,
+          shadowOffset: { width: 0, height: -4 },
+        },
       }}
-    />
-  </Tab.Navigator>
+    >
+      <Tab.Screen
+        name="Home"
+        component={MainPage}
+        options={{
+          title: 'Home',
+          tabBarIcon: ({ color, focused }) => <Ionicons size={24} name={focused ? 'home' : 'home-outline'} color={color} />,
+        }}
+      />
+      <Tab.Screen
+        name="Profile"
+        component={Profile}
+        options={{
+          title: 'Profile',
+          tabBarIcon: ({ color, focused }) => <Ionicons size={24} name={focused ? 'person' : 'person-outline'} color={color} />,
+        }}
+      />
+    </Tab.Navigator>
   );
 }

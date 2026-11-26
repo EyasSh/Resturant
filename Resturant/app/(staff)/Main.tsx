@@ -1,72 +1,50 @@
 import React from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import { StyleSheet, Image, TouchableOpacity } from "react-native";
-import { NavigationProp } from "@/Routes/NavigationTypes";
+import { StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import { useNavigation } from "@react-navigation/native";
+import { NavigationProp } from "@/Routes/NavigationTypes";
+import { AppText, Card, IconTile, Screen, spacing, useAppTheme } from "@/components/ds";
 
+type Role = {
+    title: string;
+    description: string;
+    icon: keyof typeof Ionicons.glyphMap;
+    target: "WaiterLogin" | "OwnerLogin";
+};
 
+const roles: Role[] = [
+    { title: "Chef / Waiter", description: "Serve tables, see orders and customer requests live.", icon: "restaurant", target: "WaiterLogin" },
+    { title: "Owner", description: "Manage staff, tables, the menu and quick messages.", icon: "briefcase", target: "OwnerLogin" },
+];
 
 /**
- * This component is the main screen of the staff app. It displays a list of buttons
- * for different types of staff, each of which navigates to a different login screen.
+ * This component is the main screen of the staff app. It shows one card per kind of staff,
+ * each of which navigates to that staff member's login screen.
  */
 function Main() {
     const navigation = useNavigation<NavigationProp>();
+    const { colors } = useAppTheme();
     return (
-        <ThemedView style={styles.container}>
-            <ThemedText style={styles.header}>Terminals</ThemedText>
-            <TouchableOpacity onPress={() =>navigation.navigate("WaiterLogin")} style={styles.staffBox}>
-                <Image source={require("@/assets/images/chef.png")} style={styles.image} />
-                <ThemedText style={styles.text}>Chef/Waiter</ThemedText>
-            </TouchableOpacity>
-            <TouchableOpacity onPress={() => navigation.navigate("OwnerLogin")} style={styles.staffBox}>
-                <Image style={styles.image} source={require("@/assets/images/owner.png")} />
-                <ThemedText style={styles.text}>Owner</ThemedText>
-            </TouchableOpacity>
-        </ThemedView>
+        <Screen title="Staff terminal" subtitle="Choose how you want to sign in.">
+            {roles.map((role) => (
+                <Card key={role.target} onPress={() => navigation.navigate(role.target)} accessibilityLabel={`${role.title} sign in`}>
+                    <View style={styles.row}>
+                        <IconTile icon={role.icon} tone="gradient" size={56} />
+                        <View style={styles.text}>
+                            <AppText variant="subheading">{role.title}</AppText>
+                            <AppText variant="caption">{role.description}</AppText>
+                        </View>
+                        <Ionicons name="chevron-forward" size={22} color={colors.textSubtle} />
+                    </View>
+                </Card>
+            ))}
+        </Screen>
     );
 }
+
 const styles = StyleSheet.create({
-    container:{
-        flex:1,
-        height:'auto',
-        width:'auto',
-        display:'flex',
-        flexDirection:'column',
-        alignItems:'center',
-        justifyContent:'center',
-        padding:10,
-        paddingHorizontal:50,
-        gap:20
-    },
-    header:{
-        fontSize:24,
-        fontWeight:'bold'
-    },
-    staffBox:{
-        display:'flex',
-        flexDirection:'column',
-        alignItems:'center',
-        justifyContent:'center',
-        width:200,
-        height:200,
-        margin:10,
-        borderColor:"grey",
-        borderWidth:1,
-        borderRadius:5,
-        padding:10,
-        gap:5,
-    },
-    image: {
-        width: 100,
-        height: 100,
-        borderRadius: 10,
-        resizeMode: 'cover',
-      },
-      text:{
-        fontSize:15,
-        fontWeight:'bold'
-      },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.md, paddingVertical: spacing.xs },
+    text: { flex: 1, gap: 2 },
 });
+
 export default Main;

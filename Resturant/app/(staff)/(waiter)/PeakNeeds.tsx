@@ -1,18 +1,20 @@
 import { useState, useEffect } from 'react';
-import { Pressable, StyleSheet } from 'react-native';
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
+import { StyleSheet, View } from 'react-native';
 import { useRoute, RouteProp } from '@react-navigation/native';
 import { RootStackParamList } from "@/Routes/NavigationTypes";
 import { Connection } from '@/Data/Hub';
-import { useTheme } from '@react-navigation/native';
+import ShowMessageOnPlat from '@/components/ui/ShowMessageOnPlat';
+import { AppText, Button, Card, EmptyState, IconTile, Screen, spacing } from '@/components/ds';
 
+/**
+ * Shows a waiter the live requests ("needs") of the customer at a table.
+ * New requests arrive through SignalR; tapping "Served" removes a request for everyone.
+ */
 function PeakNeeds() {
     const route = useRoute<RouteProp<RootStackParamList, 'PeakNeeds'>>();
     const { tableNumber } = route.params as { tableNumber: number };
     const [needs, setNeeds] = useState<string[]>([]);
     const connection = Connection.getHub();
-    const { dark } = useTheme();
 
     // --------------------------------------------------------
     // DELETE MESSAGE (Waiter action)
@@ -21,9 +23,12 @@ function PeakNeeds() {
         // Remove from UI immediately
         setNeeds(prev => prev.filter(n => n !== msg));
 
-        // Remove from server
+        // Remove from server; put it back if the server couldn't remove it
         connection?.invoke("DeleteUserNeed", tableNumber, msg)
-            .catch(err => console.error("Delete failed:", err));
+            .catch(() => {
+                setNeeds(prev => (prev.includes(msg) ? prev : [...prev, msg]));
+                ShowMessageOnPlat("Couldn't mark it as served, try again", "error");
+            });
     };
 
     // --------------------------------------------------------
@@ -64,73 +69,27 @@ function PeakNeeds() {
     // UI
     // --------------------------------------------------------
     return (
-        <ThemedView style={styles.container}>
-            <ThemedText style={styles.heading}>
-                Peak Needs for table {tableNumber}
-            </ThemedText>
-
+        <Screen title="Customer needs" subtitle={`Table ${tableNumber} · Tap "Served" when done`}>
             {needs.length === 0 ? (
-                <ThemedText style={styles.emptyText}>
-                    The customer does not need anything
-                </ThemedText>
+                <EmptyState icon="happy-outline" title="All good here" message="The customer doesn't need anything right now." />
             ) : (
-                <ThemedView style={styles.messagesContainer}>
-                    {needs.slice().reverse().map((msg, idx) => (
-                        <Pressable key={idx} onPress={() => deleteNeed(msg)}>
-                            <ThemedText style={{ textAlign: 'center', marginBottom: 5, color: dark ? '#aaa' : '#555' }}>
-                                (Tap to mark as served)
-                            </ThemedText>
-                            <ThemedView
-                                style={[
-                                    styles.messageBox,
-                                    { backgroundColor: dark ? "#0c0c0e" : "#f0f0f0" }
-                                ]}
-                            >
-                                <ThemedText style={styles.message}>
-                                    {msg}
-                                </ThemedText>
-                            </ThemedView>
-                        </Pressable>
-                    ))}
-                </ThemedView>
+                needs.slice().reverse().map((msg, idx) => (
+                    <Card key={idx}>
+                        <View style={styles.row}>
+                            <IconTile icon="hand-left-outline" size={44} tone="warning" />
+                            <AppText variant="subheading" style={styles.flex}>{msg}</AppText>
+                            <Button title="Served" icon="checkmark" variant="success" size="sm" onPress={() => deleteNeed(msg)} />
+                        </View>
+                    </Card>
+                ))
             )}
-        </ThemedView>
+        </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        justifyContent: 'flex-start',
-        alignItems: 'center',
-        paddingTop: 40,
-        paddingHorizontal: 20,
-    },
-    heading: {
-        fontSize: 25,
-        fontWeight: 'bold',
-        marginBottom: 20,
-    },
-    emptyText: {
-        fontSize: 18,
-        fontStyle: 'italic',
-        color: '#888',
-    },
-    message: {
-        fontSize: 21,
-        textAlign: 'center',
-        padding: 10,
-        width: "100%",
-    },
-    messageBox: {
-        marginBottom: 10,
-        borderRadius: 10,
-        padding: 10,
-    },
-    messagesContainer: {
-        width: '100%',
-        flexDirection: 'column',
-    },
+    flex: { flex: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
 });
 
 export default PeakNeeds;

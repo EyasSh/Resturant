@@ -1,57 +1,59 @@
-import { useState, useEffect, use } from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import { StyleSheet} from "react-native";
-import ThemedInput from "@/components/ThemedInput";
-import CurvedButton from "@/components/ui/CurvedButton";
+import { useState, useEffect } from "react";
+import { StyleSheet, View } from "react-native";
 import axios from "axios";
 import ip from "@/Data/Addresses";
 import AsyncStorage from "@react-native-async-storage/async-storage";
 import ShowMessageOnPlat from "@/components/ui/ShowMessageOnPlat";
 import { QuickMessage } from "@/Types/QuickMessage";
-import { ScrollView } from "react-native-gesture-handler";
-import TableNeedMessage from "@/components/ui/TableNeedMessage";
+import { Badge, Button, Card, EmptyState, IconTile, AppText, Screen, Section, TextField, spacing, useAppTheme } from "@/components/ds";
 
 /**
- * AddQuickMessage component allows the user to input a quick message and 
- * add it using a button. It utilizes ThemedView for layout, ThemedText for 
- * displaying the title, ThemedInput for capturing the message, and CurvedButton 
- * for the action to add the message.
- * 
- * @component
- * @returns A component consisting of a themed view, text, input field, and button.
+ * AddQuickMessage lets the owner add a quick message: a ready-made request
+ * (e.g. "Water please") customers can send to their waiter with one tap.
+ * The existing messages are listed below the form.
  */
 export default function AddQuickMessage() {
     const [message, setMessage] = useState<string>("")
     const [existingMessages , setExistingMessages] = useState<QuickMessage[]>([])
+    const [saving, setSaving] = useState(false);
+    const { colors } = useAppTheme();
 /**
  * Sends a POST request to add a quick message to the server.
  *
  * This function retrieves the authentication token from AsyncStorage and
- * uses it to authenticate the request. The message to be added is sent
- * in the request body. On success, it displays a toast with the server's
- * response message. On failure, it displays an error message in a toast.
+ * uses it to authenticate the request. On success, it shows the server's
+ * response message and refreshes the list. On failure, it shows the error.
  */
     const handleAddMessage = async() => {
+        if (!message.trim()) return;
+        setSaving(true);
         try{
             const token = await AsyncStorage.getItem('token')
             const res = await axios.post(`http://${ip.julian}:5256/api/owner/add/message`,
                 {
                     message: message
-                }, 
+                },
                 {
-                    headers: 
+                    headers:
                     {
-                    'x-auth-token':token 
+                    'x-auth-token':token
                     }
                 }
             )
-            ShowMessageOnPlat(res.data)
+            ShowMessageOnPlat(res.data, "success")
+            setMessage("")
+            getExistingMessages()
         }
         catch(e){
-            ShowMessageOnPlat(`${e}`)
+            ShowMessageOnPlat(`${e}`, "error")
+        }
+        finally {
+            setSaving(false);
         }
     }
+    /**
+     * Fetches the existing quick messages from the server.
+     */
     const getExistingMessages = async() => {
         try{
             const token = await AsyncStorage.getItem('token')
@@ -62,9 +64,7 @@ export default function AddQuickMessage() {
             })
             if(res.status === 200 && res.data){
                 setExistingMessages(res.data)
-                
             }
-           
         }
         catch(e){
             alert(`${e}`)
@@ -74,39 +74,29 @@ export default function AddQuickMessage() {
         getExistingMessages()
     }, [])
     return(
-        <ThemedView style={styles.container}>
-            <ThemedText style={styles.text}>Quick Message</ThemedText>
-            <ThemedInput
-                placeholder="Quick Message"
-                type="text"
-                value={message}
-                action={(msg)=>setMessage(msg)}
-            />
-            <CurvedButton title="Add" action={() => handleAddMessage()} style={{backgroundColor:"#4800ff"}}/>
-            <ThemedText style={{marginTop: 20, fontSize: 20,fontWeight: 'bold'}}>Existing Messages</ThemedText>
-            <ScrollView contentContainerStyle={styles.messageContainer}>
-               {existingMessages.map((msg, index) => (
-                  <TableNeedMessage key={index} message={msg.message} handleClick={() => {alert(msg.message)}} />
-               ))}
-            </ScrollView>
-        </ThemedView>
+        <Screen title="Quick messages" subtitle="One-tap requests customers send to their waiter.">
+            <TextField label="New message" icon="chatbubble-ellipses-outline" autoCapitalize="sentences" placeholder="e.g. Can we get the bill?" value={message} onChangeText={setMessage} returnKeyType="done" onSubmitEditing={handleAddMessage} />
+            <Button title="Add message" icon="add" fullWidth loading={saving} disabled={!message.trim()} onPress={handleAddMessage} />
+
+            <Section title="Existing" right={<Badge label={`${existingMessages.length}`} tone="primary" />}>
+                {existingMessages.length === 0 ? (
+                    <EmptyState icon="chatbubbles-outline" title="No messages yet" message="Add the requests your customers ask for most." />
+                ) : (
+                    <Card padded={false}>
+                        {existingMessages.map((msg, index) => (
+                            <View key={msg.id ?? index} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                                <IconTile icon="chatbubble-outline" size={36} />
+                                <AppText variant="bodyStrong" style={styles.flex}>{msg.message}</AppText>
+                            </View>
+                        ))}
+                    </Card>
+                )}
+            </Section>
+        </Screen>
     )
 }
+
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',      
-    },
-    text: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        marginBottom: 10,
-        marginTop: "82%",
-    },
-    messageContainer: {
-        justifyContent:"space-between",
-        marginTop: 20,
-        gap: "10%",
-    }
+    flex: { flex: 1 },
+    row: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm, padding: spacing.sm },
 });

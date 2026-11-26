@@ -1,10 +1,9 @@
 import { useEffect, useState } from 'react';
-import { StyleSheet } from 'react-native';
+import { StyleSheet, View } from 'react-native';
+import { Ionicons } from '@expo/vector-icons';
 import AsyncStorage from '@react-native-async-storage/async-storage';
-import { ThemedView } from './ThemedView';
-import { ThemedText } from './ThemedText';
-import CurvedButton from '@/components/ui/CurvedButton';
 import { WaiterTableProps } from '@/Types/WaiterTableProps';
+import { AppText, Badge, Button, Card, spacing, useAppTheme } from '@/components/ds';
 
 /**
  * A table card for waiters.
@@ -31,6 +30,7 @@ export default function WaiterTableCard(props: WaiterTableProps) {
 
   // Only thing we need locally: *current waiter id* for comparison
   const [currWaiterId, setCurrWaiterId] = useState<string | null>(null);
+  const { colors } = useAppTheme();
 
   useEffect(() => {
 /**
@@ -55,10 +55,6 @@ export default function WaiterTableCard(props: WaiterTableProps) {
   const isFree = !waiterid;                         // no one waiting this table
   const isSelf = !!currWaiterId && waiterid === currWaiterId;
 
-  let mainButtonText = 'Table being waited';
-  if (isFree) mainButtonText = 'Wait Table';
-  else if (isSelf) mainButtonText = 'Leave Table';
-
   /**
    * Handles the main button action for the WaiterTableCard component.
    *
@@ -80,59 +76,52 @@ export default function WaiterTableCard(props: WaiterTableProps) {
     }
   };
 
+  const status = isSelf
+    ? { label: 'Serving', tone: 'primary' as const }
+    : isFree
+      ? { label: 'No waiter', tone: 'warning' as const }
+      : { label: 'Taken', tone: 'neutral' as const };
+
   return (
-    <ThemedView style={styles.container}>
-      <ThemedText style={styles.waiterCardText}>Table {tableNumber}</ThemedText>
-      <ThemedText style={styles.waiterCardText}>
-        {isOccupied ? `Occupied by ${userName ?? 'guest'}` : 'Free'}
-      </ThemedText>
+    <Card highlighted={isSelf}>
+      <View style={styles.head}>
+        <View style={[styles.number, { backgroundColor: isSelf ? colors.primary : colors.surfaceAlt }]}>
+          <AppText variant="heading" style={{ color: isSelf ? colors.onPrimary : colors.text }}>{tableNumber}</AppText>
+        </View>
+        <View style={styles.flex}>
+          <AppText variant="subheading">Table {tableNumber}</AppText>
+          <View style={styles.meta}>
+            <Ionicons name={isOccupied ? 'person' : 'person-outline'} size={14} color={colors.textMuted} />
+            <AppText variant="caption">{isOccupied ? userName || 'Guest' : 'No customer'}</AppText>
+          </View>
+        </View>
+        <Badge label={status.label} tone={status.tone} dot />
+      </View>
 
-      <CurvedButton
-        title={mainButtonText}
-        action={mainButtonAction}
-        style={isFree ? { backgroundColor: '#4800ff' } : isSelf ? { backgroundColor: '#ff0a00' } : undefined}
-      />
+      {isFree && <Button title="Wait this table" icon="hand-right-outline" fullWidth style={styles.main} onPress={mainButtonAction} />}
 
-      {/* Only show the extra actions if *you* are the waiter for this table */}
-      {isSelf ? (
+      {/* Only show the table actions if *you* are the waiter for this table */}
+      {isSelf && (
         <>
-          <CurvedButton
-            title="Peak Needs"
-            action={() => props.peakNeedAction?.()}
-            style={{ backgroundColor: '#fc9b1c' }}
-          />
-          <CurvedButton
-            title="Peak Order"
-            action={() => props.peakOrderAction?.()}
-            style={{ backgroundColor: '#fc9b1c' }}
-          />
-          <CurvedButton
-            title="Mark order as ready"
-            action={() => props.markOrderReadyAction?.()}
-            style={{ backgroundColor: '#4800ff' }}
-          />
+          <View style={styles.actions}>
+            <Button title="Needs" icon="notifications-outline" variant="secondary" size="sm" style={styles.flex} onPress={() => props.peakNeedAction?.()} />
+            <Button title="Order" icon="receipt-outline" variant="secondary" size="sm" style={styles.flex} onPress={() => props.peakOrderAction?.()} />
+          </View>
+          <View style={styles.actions}>
+            <Button title="Order ready" icon="checkmark-done" variant="success" size="sm" style={styles.flex} onPress={() => props.markOrderReadyAction?.()} />
+            <Button title="Stop serving" icon="exit-outline" variant="outline" size="sm" style={styles.flex} onPress={mainButtonAction} />
+          </View>
         </>
-      ) : null}
-    </ThemedView>
+      )}
+    </Card>
   );
 }
 
 const styles = StyleSheet.create({
-  container: {
-    flexDirection: 'column',
-    justifyContent: 'center',
-    alignItems: 'center',
-    gap: 10,
-    padding: 20,
-    borderColor: 'gray',
-    borderWidth: 1,
-    borderRadius: 10,
-    margin: 10,
-    minHeight: 240,
-    minWidth: '50%',
-  },
-  waiterCardText: {
-    fontSize: 20,
-    fontWeight: 'bold',
-  },
+  flex: { flex: 1 },
+  head: { flexDirection: 'row', alignItems: 'center', gap: spacing.sm },
+  number: { width: 48, height: 48, borderRadius: 16, alignItems: 'center', justifyContent: 'center' },
+  meta: { flexDirection: 'row', alignItems: 'center', gap: 4 },
+  main: { marginTop: spacing.md },
+  actions: { flexDirection: 'row', gap: spacing.xs, marginTop: spacing.sm },
 });

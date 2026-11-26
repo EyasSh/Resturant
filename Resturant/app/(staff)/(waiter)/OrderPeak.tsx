@@ -1,19 +1,16 @@
 import { useState } from "react";
-import { StyleSheet, FlatList, View } from "react-native";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
+import { StyleSheet, View } from "react-native";
 import { useRoute, RouteProp } from "@react-navigation/native";
 import { RootStackParamList } from "@/Routes/NavigationTypes";
 import { Order } from "@/Types/Order";
-import { useTheme } from "@react-navigation/native";
+import MealImage from "@/components/MealImage";
+import { AppText, Badge, Card, EmptyState, Screen, radius, spacing, useAppTheme } from "@/components/ds";
 
 /**
- * A screen that displays the details of an order.
+ * A screen that displays the details of an order, like a receipt.
  *
- * This screen is used to display the details of an order that was placed
- * by a user. It displays each meal in the order, along with the quantity
- * and price of each meal. The total price of the order is also displayed
- * at the bottom of the screen.
+ * Shows each meal in the order with its picture, quantity and price,
+ * the order's status (ready or in progress) and the total at the bottom.
  *
  * @returns A JSX element representing the OrderPeak screen.
  */
@@ -21,79 +18,45 @@ export default function OrderPeak() {
     const route = useRoute<RouteProp<RootStackParamList, 'OrderPeak'>>();
     const params = route.params;
     const order = params && 'order' in params ? params.order : null;
-    const [orderDetails, setOrderDetails] = useState<Order | null>(order);
-
-    const { colors, dark } = useTheme();
+    const [orderDetails] = useState<Order | null>(order);
+    const { colors } = useAppTheme();
+    const items = orderDetails?.orders ?? [];
 
     return (
-        <ThemedView style={styles.container}>
-            <FlatList
-                data={orderDetails?.orders || []}
-                keyExtractor={(_, index) => index.toString()}
-                contentContainerStyle={styles.list}
-                renderItem={({ item }) => (
-                    <ThemedView
-                        style={[
-                            styles.item,
-                            { backgroundColor: dark ? "#2c2c2e" : "#f0f0f0" },
-                        ]}
-                    >
-                        <ThemedText style={[styles.mealText, { color: dark ? "#fff" : "#000" }]}>
-                            {item.meal.mealName} x {item.quantity}
-                        </ThemedText>
-                        <ThemedText style={[styles.categoryText, { color: dark ? "#ccc" : "#444" }]}>
-                            {item.meal.category+"\t\t"+item.meal.price.toFixed(2)} ₪
-                        </ThemedText>
-                    </ThemedView>
-                )}
-                ListFooterComponent={
-                    orderDetails ? (
-                        <View style={styles.totalContainer}>
-                            <ThemedText style={styles.totalText}>
-                                Total: {orderDetails.total.toFixed(2)} ₪
-                            </ThemedText>
+        <Screen
+            title={orderDetails ? `Table ${orderDetails.tableNumber}` : "Order"}
+            subtitle={`${items.reduce((sum, i) => sum + i.quantity, 0)} items`}
+            right={orderDetails ? <Badge label={orderDetails.isReady ? "Ready" : "In progress"} tone={orderDetails.isReady ? "success" : "warning"} dot /> : undefined}
+        >
+            {items.length === 0 ? (
+                <EmptyState icon="receipt-outline" title="No order yet" message="This table hasn't ordered anything." />
+            ) : (
+                <Card padded={false}>
+                    {items.map((item, index) => (
+                        <View key={index} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                            <MealImage mealName={item.meal.mealName} imageUrl={item.meal.imageUrl} style={styles.image} />
+                            <View style={styles.flex}>
+                                <AppText variant="bodyStrong" numberOfLines={1}>{item.meal.mealName}</AppText>
+                                <AppText variant="caption">{item.meal.category} · {item.meal.price.toFixed(2)} ₪</AppText>
+                            </View>
+                            <Badge label={`${item.quantity}×`} tone="primary" />
                         </View>
-                    ) : undefined
-                }
-            />
-        </ThemedView>
+                    ))}
+                    {orderDetails && (
+                        <View style={[styles.total, { backgroundColor: colors.surfaceAlt }]}>
+                            <AppText variant="subheading" style={styles.flex}>Total</AppText>
+                            <AppText variant="heading" color="primary">{orderDetails.total.toFixed(2)} ₪</AppText>
+                        </View>
+                    )}
+                </Card>
+            )}
+        </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        padding: 50,
-    },
-    list: {
-        paddingBottom: 40,
-    },
-    item: {
-        marginBottom: 12,
-        padding: 16,
-        borderRadius: 12,
-        backgroundColor: '#2c2c2e',
-    },
-    mealText: {
-        fontSize: 18,
-        fontWeight: '600',
-        color: '#fff',
-        marginBottom: 4,
-    },
-    categoryText: {
-        fontSize: 14,
-        color: '#aaa',
-    },
-    totalContainer: {
-        marginTop: 20,
-        padding: 16,
-        borderTopWidth: 1,
-        borderTopColor: '#444',
-    },
-    totalText: {
-        fontSize: 20,
-        fontWeight: 'bold',
-        color: '#00cc99',
-        textAlign: 'center',
-    },
+    flex: { flex: 1, gap: 2 },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.sm },
+    image: { width: 52, height: 52, borderRadius: radius.sm },
+    total: { flexDirection: "row", alignItems: "center", padding: spacing.md },
 });

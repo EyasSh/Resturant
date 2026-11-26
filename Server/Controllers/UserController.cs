@@ -22,6 +22,7 @@ public class UserController : ControllerBase
     private readonly EmailService _emailService;
 
     private readonly SecurityManager _securityManager;
+    private readonly FoodImageService _foodImages;
     /*
      <summary>
      This is the user controller constructor to perform user actions
@@ -30,7 +31,8 @@ public class UserController : ControllerBase
     */
     public UserController(MongoDBWrapper dBWrapper,
      EmailService emailService,
-    SecurityManager securityManager
+    SecurityManager securityManager,
+    FoodImageService foodImages
     )
     {
         _users = dBWrapper.Users;
@@ -38,6 +40,7 @@ public class UserController : ControllerBase
 
         _emailService = emailService;
         _securityManager = securityManager;
+        _foodImages = foodImages;
     }
 
     /// <summary>
@@ -161,11 +164,13 @@ public class UserController : ControllerBase
     /// Retrieves the list of meals in the database. This action is restricted to authorized users.
     /// </summary>
     /// <returns>A successful status code (200) if the request was successful, along with the list of meals as a JSON payload.</returns>
+    /// <remarks>Meals without a picture get one from the food picture APIs before they are returned.</remarks>
     [Authorize]
     [HttpGet("meals")]
-    public async Task<IActionResult> GetMeals()
+    public async Task<IActionResult> GetMeals(CancellationToken ct)
     {
-        var dbfetch = await _meals.Find(_ => true).ToListAsync();
+        var dbfetch = await _meals.Find(_ => true).ToListAsync(ct);
+        await _foodImages.FillMissingImagesAsync(_meals, dbfetch, ct);
         var meals = dbfetch.ToArray();
         return Ok(new { meals });
     }
@@ -262,6 +267,7 @@ public class OwnerController : ControllerBase
     IMongoCollection<QuickMessage> _messages;
     private readonly SocketService _socketService;
     private readonly SecurityManager _securityManager;
+    private readonly FoodImageService _foodImages;
     /// <summary>
     /// A controller for managing restaurant owners and owner actions in the system.
     /// The controller contains the following actions:
@@ -272,8 +278,9 @@ public class OwnerController : ControllerBase
     /// <param name="dBWrapper">An instance of the MongoDB wrapper class.</param>
     /// <param name="securityManager">An instance of the security manager class.</param>
     /// <param name="socketService">An instance of the socket service class.</param>
+    /// <param name="foodImages">The service that finds pictures of meals.</param>
     public OwnerController(MongoDBWrapper dBWrapper, SecurityManager securityManager,
-    SocketService socketService)
+    SocketService socketService, FoodImageService foodImages)
     {
         _owners = dBWrapper.Owners;
         _waiters = dBWrapper.Waiters;
@@ -282,6 +289,7 @@ public class OwnerController : ControllerBase
         _messages = dBWrapper.QuickMessages;
         _securityManager = securityManager;
         _socketService = socketService;
+        _foodImages = foodImages;
     }
     /// <summary>
     /// Authenticates an owner and provides access to the system. This action is accessible to anonymous users.
@@ -396,11 +404,13 @@ public class OwnerController : ControllerBase
     /// <summary>
     /// Adds a new meal to the restaurant's database. This action is restricted to authorized users.
     /// </summary>
-    /// <param name="meal">The meal object containing the name and price of the meal to be added.</param>
+    /// <param name="meal">The meal object containing the name, price, category and optionally the picture url of the meal to be added.</param>
+    /// <param name="ct">A cancellation token.</param>
     /// <returns>A successful status code (200) if the meal was added successfully, or a bad request status code (400) if the meal already exists or required fields are missing.</returns>
+    /// <remarks>When no picture url is sent, the best picture from the food picture APIs is used.</remarks>
     [Authorize]
     [HttpPost("add/meal")]
-    public async Task<IActionResult> AddMeal([FromBody] Meal meal)
+    public async Task<IActionResult> AddMeal([FromBody] Meal meal, CancellationToken ct)
     {
         System.Console.WriteLine(meal.Category ?? "category is null");
         if (string.IsNullOrEmpty(meal.MealName) || meal.Price <= 0 || string.IsNullOrEmpty(meal.Category))
@@ -415,7 +425,11 @@ public class OwnerController : ControllerBase
             System.Console.WriteLine("Meal already exists.");
             return BadRequest("Meal already exists.");
         }
-        await _meals.InsertOneAsync(meal);
+        if (!FoodImageService.IsValidImageUrl(meal.ImageUrl))
+        {
+            meal.ImageUrl = await _foodImages.FindBestAsync(meal.MealName, meal.Category, ct);
+        }
+        await _meals.InsertOneAsync(meal, cancellationToken: ct);
         return Ok("Meal added successfully.");
     }
     /// <summary>
@@ -457,11 +471,13 @@ public class OwnerController : ControllerBase
     /// Retrieves all meals from the restaurant's database. This action is restricted to authorized users.
     /// </summary>
     /// <returns>A successful status code (200) along with the list of meals as a JSON payload.</returns>
+    /// <remarks>Meals without a picture get one from the food picture APIs before they are returned.</remarks>
     [Authorize]
     [HttpGet("meals")]
-    public async Task<IActionResult> GetMeals()
+    public async Task<IActionResult> GetMeals(CancellationToken ct)
     {
-        var dbfetch = await _meals.Find(_ => true).ToListAsync();
+        var dbfetch = await _meals.Find(_ => true).ToListAsync(ct);
+        await _foodImages.FillMissingImagesAsync(_meals, dbfetch, ct);
         var meals = dbfetch.ToArray();
         return Ok(meals);
     }

@@ -1,27 +1,18 @@
-import { ThemedText } from "@/components/ThemedText";
-import { ThemedView } from "@/components/ThemedView";
 import React, { useEffect, useRef, useState } from "react";
-import {
-  ActivityIndicator,
-  FlatList,
-  Image,
-  StyleSheet,
-  Text,
-  TouchableOpacity,
-  View,
-} from "react-native";
+import { ActivityIndicator, FlatList, ScrollView, StyleSheet, View } from "react-native";
+import { Ionicons } from "@expo/vector-icons";
 import ip from "@/Data/Addresses";
 import axios from "axios";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import CurvedButton from "@/components/ui/CurvedButton";
 import { NavigationProp, RootStackParamList } from "@/Routes/NavigationTypes";
 import { RouteProp, useNavigation, useRoute } from "@react-navigation/native";
 import { Order, ProtoOrder } from "@/Types/Order";
 import { Connection } from "@/Data/Hub";
 import ShowMessageOnPlat from "@/components/ui/ShowMessageOnPlat";
-import mealImages from "@/Types/MealImages";
+import MealImage from "@/components/MealImage";
 import { items } from "@/app/(staff)/(owner)/AddMealForm";
 import * as signalR from "@microsoft/signalr";
+import { AppText, Badge, Button, Card, Chip, EmptyState, IconButton, Screen, Section, Stepper, radius, spacing, useAppTheme } from "@/components/ds";
 
 /* ===========================
    Module-level (global) stuff
@@ -39,6 +30,8 @@ export type Meal = {
   mealName: string;
   price: number;
   category: string;
+  /** A picture from the food picture API, found by the server */
+  imageUrl?: string | null;
 };
 
 type ScreenProps = RouteProp<RootStackParamList, "Menu">;
@@ -65,12 +58,15 @@ export default function Menu() {
   const [savedOrderReady, setSavedOrderReady] = useState<boolean>(false);
 
   // Filter UI
-  const [filterOpen, setFilterOpen] = useState(false);
   const [selectedCategory, setSelectedCategory] = useState<string>("All");
   const categories = ["All", ...items.map((i) => i.value)];
 
   // Prevent the persist effect from firing while we hydrate
   const hydratingRef = useRef(true);
+
+  // The chosen payment method (cash / card); shown in the order summary
+  const [payment, setPayment] = useState<"cash" | "card">("cash");
+  const { colors } = useAppTheme();
 
   // ===== SignalR helper: wait until Connected (enum, not string) =====
   async function waitForHubConnection(timeout = 5000): Promise<signalR.HubConnection | null> {
@@ -370,194 +366,147 @@ const handleSendOrder = async () => {
     selectedCategory === "All"
       ? menuItems
       : menuItems.filter((m) => m.category === selectedCategory);
+  const itemCount = list.reduce((sum, i) => sum + i.quantity, 0);
+  const isOrdering = tableNumber >= 0;
 
   // =========
   // Rendering
   // =========
   if (loading) {
     return (
-      <ThemedView style={styles.loadingContainer}>
-        <ActivityIndicator size="large" />
-        <ThemedText>Loading menu...</ThemedText>
-      </ThemedView>
+      <Screen title="Menu" scroll={false}>
+        <View style={styles.center}>
+          <ActivityIndicator size="large" color={colors.primary} />
+          <AppText color="textMuted">Loading the menu...</AppText>
+        </View>
+      </Screen>
     );
   }
 
   if (error) {
     return (
-      <ThemedView style={styles.errorContainer}>
-        <ThemedText style={styles.errorText}>Error: {error}</ThemedText>
-      </ThemedView>
+      <Screen title="Menu">
+        <EmptyState icon="cloud-offline-outline" title="Couldn't load the menu" message={error} />
+      </Screen>
     );
   }
 
   return (
-    <ThemedView style={styles.container}>
-      {/* Filter Dropdown */}
-      <View style={styles.filterContainer}>
-        <TouchableOpacity
-          style={styles.filterSelector}
-          onPress={() => setFilterOpen((v) => !v)}
-        >
-          <ThemedText>{selectedCategory}</ThemedText>
-          <Image source={require("@/assets/images/expand.png")} style={styles.filterIcon} />
-        </TouchableOpacity>
-        {filterOpen && (
-          <ThemedView style={styles.filterOptions}>
-            {categories.map((cat) => (
-              <TouchableOpacity
-                key={cat}
-                style={styles.filterOption}
-                onPress={() => {
-                  setSelectedCategory(cat);
-                  setFilterOpen(false);
-                }}
-              >
-                <ThemedText>{cat}</ThemedText>
-              </TouchableOpacity>
-            ))}
-          </ThemedView>
-        )}
-      </View>
-
+    <Screen
+      title="Menu"
+      subtitle={isOrdering ? `Ordering for table ${tableNumber}` : "Browse what we're cooking today"}
+      scroll={false}
+      contentStyle={styles.noSidePadding}
+      footer={
+        isOrdering && list.length > 0 ? (
+          <View style={styles.checkout}>
+            <View style={styles.flex}>
+              <AppText variant="caption">{itemCount} {itemCount === 1 ? "item" : "items"}</AppText>
+              <AppText variant="heading">{calculateTotal()} ₪</AppText>
+            </View>
+            <Button title="Place order" iconRight="arrow-forward" size="lg" onPress={handleSendOrder} />
+          </View>
+        ) : undefined
+      }
+    >
       <FlatList
         data={filteredItems}
         keyExtractor={(item) => item.mealId}
+        contentContainerStyle={styles.list}
+        showsVerticalScrollIndicator={false}
+        ListHeaderComponent={
+          <View style={styles.listHeader}>
+            {savedOrderReady && (
+              <Card style={{ backgroundColor: colors.successSoft, borderColor: colors.successSoft }}>
+                <View style={styles.row}>
+                  <Ionicons name="checkmark-circle" size={24} color={colors.success} />
+                  <AppText variant="bodyStrong" style={styles.flex}>Your last order is ready. Enjoy!</AppText>
+                </View>
+              </Card>
+            )}
+            <ScrollView horizontal showsHorizontalScrollIndicator={false} contentContainerStyle={styles.chips}>
+              {categories.map((cat) => (
+                <Chip key={cat} label={cat} selected={selectedCategory === cat} onPress={() => setSelectedCategory(cat)} />
+              ))}
+            </ScrollView>
+          </View>
+        }
+        ListEmptyComponent={
+          <EmptyState icon="fast-food-outline" title="Nothing here yet" message="No dishes in this category right now." />
+        }
         renderItem={({ item }) => {
           const selected = list.find((i) => i.meal.mealId === item.mealId);
           const qty = selected ? selected.quantity : 0;
-          const imageKey = item.mealName.replace(/\s+/g, "");
-          const sourceImage =
-            mealImages[imageKey] ?? require("@/assets/images/no-pictures.png");
 
           return (
-            <ThemedView style={styles.menuItem}>
-              <Image source={sourceImage} style={styles.listImage} resizeMode="cover" />
-              <View style={styles.textContainer}>
-                <ThemedText style={styles.name}>{item.mealName}</ThemedText>
-                <ThemedText style={styles.category}>{item.category}</ThemedText>
-                <ThemedText style={styles.price}>{item.price.toFixed(2)} ₪</ThemedText>
-                {qty > 0 && <ThemedText style={styles.quantity}>x{qty}</ThemedText>}
-              </View>
-              {tableNumber >= 0 && (
-                <View style={styles.buttonContainer}>
-                  <CurvedButton
-                    title="Add"
-                    action={() => addItemToList(item)}
-                    style={styles.addButton}
-                  />
-                  <CurvedButton
-                    title="Remove"
-                    action={() => removeItemFromList(item)}
-                    style={styles.removeButton}
-                  />
+            <Card padded={false} highlighted={qty > 0}>
+              <View style={styles.meal}>
+                <MealImage mealName={item.mealName} imageUrl={item.imageUrl} style={styles.mealImage} />
+                <View style={styles.mealInfo}>
+                  <AppText variant="overline">{item.category}</AppText>
+                  <AppText variant="subheading" numberOfLines={2}>{item.mealName}</AppText>
+                  <View style={styles.priceRow}>
+                    <AppText variant="heading" color="primary">{item.price.toFixed(2)} ₪</AppText>
+                    {isOrdering && (
+                      qty > 0 ? (
+                        <Stepper
+                          value={qty}
+                          label={item.mealName}
+                          onIncrement={() => addItemToList(item)}
+                          onDecrement={() => removeItemFromList(item)}
+                        />
+                      ) : (
+                        <IconButton icon="add" variant="primary" size={36} accessibilityLabel={`Add ${item.mealName}`} onPress={() => addItemToList(item)} />
+                      )
+                    )}
+                  </View>
                 </View>
-              )}
-            </ThemedView>
+              </View>
+            </Card>
           );
         }}
         ListFooterComponent={
-          tableNumber >= 0 ? (
-            <>
-              <ThemedText style={styles.subtitle}>Your Selections:</ThemedText>
-              {list.length > 0 ? (
-                list.map((i) => (
-                  <View key={i.meal.mealId} style={styles.selectedItem}>
-                    <ThemedText>
-                      {i.meal.mealName} x {i.quantity}
-                    </ThemedText>
-                    <ThemedText>{(i.meal.price * i.quantity).toFixed(2)} ₪</ThemedText>
+          isOrdering && list.length > 0 ? (
+            <Section title="Your order">
+              <Card>
+                {list.map((i) => (
+                  <View key={i.meal.mealId} style={styles.summaryRow}>
+                    <Badge label={`${i.quantity}×`} tone="primary" />
+                    <AppText style={styles.flex} numberOfLines={1}>{i.meal.mealName}</AppText>
+                    <AppText variant="bodyStrong">{(i.meal.price * i.quantity).toFixed(2)} ₪</AppText>
                   </View>
-                ))
-              ) : (
-                <Text style={styles.emptyText}>
-                  {savedOrderReady ? "Your last order is ready." : "No items selected."}
-                </Text>
-              )}
-              <ThemedText style={styles.total}>Total: {calculateTotal()} ₪</ThemedText>
-              {list.length > 0 && (
-                <>
-                  <ThemedText style={styles.ptext}>So what's it gonna be?</ThemedText>
-                  <ThemedView style={styles.paymentmethods}>
-                    <TouchableOpacity style={styles.paymeth} onPress={handleSendOrder}>
-                      <Image source={require("@/assets/images/money.png")} style={styles.image} />
-                    </TouchableOpacity>
-                    <TouchableOpacity style={styles.paymeth} onPress={handleSendOrder}>
-                      <Image
-                        source={require("@/assets/images/payment-method.png")}
-                        style={styles.image}
-                      />
-                    </TouchableOpacity>
-                  </ThemedView>
-                </>
-              )}
-            </>
+                ))}
+                <View style={[styles.summaryRow, styles.totalRow, { borderTopColor: colors.border }]}>
+                  <AppText variant="subheading" style={styles.flex}>Total</AppText>
+                  <AppText variant="heading">{calculateTotal()} ₪</AppText>
+                </View>
+              </Card>
+              <AppText variant="label" color="textMuted">Payment method</AppText>
+              <View style={styles.row}>
+                <Chip label="Cash" icon="cash-outline" selected={payment === "cash"} onPress={() => setPayment("cash")} />
+                <Chip label="Card" icon="card-outline" selected={payment === "card"} onPress={() => setPayment("card")} />
+              </View>
+            </Section>
           ) : undefined
         }
       />
-    </ThemedView>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  container: { flex: 1, paddingHorizontal: 30 },
-  loadingContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  errorContainer: { flex: 1, justifyContent: "center", alignItems: "center" },
-  errorText: { color: "red", fontSize: 16 },
-
-  filterContainer: { marginVertical: 12, zIndex: 10 },
-  filterSelector: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "space-between",
-    borderWidth: 1,
-    borderColor: "#ccc",
-    borderRadius: 6,
-    padding: 10,
-  },
-  filterIcon: { width: 16, height: 16, marginLeft: 8 },
-  filterOptions: { marginTop: 4, borderWidth: 1, borderColor: "#ccc", borderRadius: 6 },
-  filterOption: { paddingVertical: 10, paddingHorizontal: 12, borderBottomWidth: 1 },
-
-  menuItem: {
-    flexDirection: "row",
-    alignItems: "center",
-    paddingVertical: 10,
-    borderBottomWidth: 1,
-    borderBottomColor: "#ccc",
-  },
-  listImage: { width: 60, height: 60, borderRadius: 8, marginRight: 12 },
-  textContainer: { flex: 1, justifyContent: "center" },
-  name: { fontSize: 16, fontWeight: "bold" },
-  category: { fontSize: 14, color: "gray", marginTop: 2 },
-  price: { fontSize: 14, color: "gray", marginTop: 4 },
-  quantity: { fontSize: 14, color: "gray", marginTop: 2 },
-  buttonContainer: { flexDirection: "column", alignItems: "center" },
-  addButton: { backgroundColor: "#00B0CC", marginBottom: 8, paddingHorizontal: 12, paddingVertical: 6 },
-  removeButton: { backgroundColor: "red", paddingHorizontal: 12, paddingVertical: 6 },
-
-  subtitle: { fontSize: 20, fontWeight: "bold", marginTop: 20 },
-  selectedItem: {
-    flexDirection: "row",
-    justifyContent: "space-between",
-    paddingVertical: 5,
-    borderBottomWidth: 1,
-    borderBottomColor: "#ddd",
-  },
-  emptyText: { fontSize: 16, color: "gray", textAlign: "center", marginTop: 10 },
-  total: { fontSize: 18, fontWeight: "bold", marginTop: 20, textAlign: "right" },
-  ptext: { textAlign: "center", marginTop: 10, fontSize: 18, fontWeight: "bold" },
-  paymentmethods: { flexDirection: "row", alignItems: "center", justifyContent: "center", marginTop: 16 },
-  paymeth: {
-    width: 150,
-    height: 150,
-    margin: 10,
-    borderColor: "grey",
-    borderWidth: 1,
-    borderRadius: 5,
-    padding: 10,
-    alignItems: "center",
-    justifyContent: "center",
-  },
-  image: { width: 100, height: 100, borderRadius: 10, resizeMode: "cover" },
+  flex: { flex: 1 },
+  center: { flex: 1, alignItems: "center", justifyContent: "center", gap: spacing.sm },
+  noSidePadding: { paddingHorizontal: 0 },
+  list: { paddingHorizontal: spacing.lg, paddingBottom: spacing.xxxl, gap: spacing.sm },
+  listHeader: { gap: spacing.md, marginBottom: spacing.xs },
+  chips: { gap: spacing.xs },
+  row: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+  meal: { flexDirection: "row", padding: spacing.sm, gap: spacing.md },
+  mealImage: { width: 104, height: 104, borderRadius: radius.md },
+  mealInfo: { flex: 1, gap: 2, justifyContent: "space-between" },
+  priceRow: { flexDirection: "row", alignItems: "center", justifyContent: "space-between", marginTop: spacing.xs },
+  summaryRow: { flexDirection: "row", alignItems: "center", gap: spacing.sm, paddingVertical: spacing.xs },
+  totalRow: { borderTopWidth: 1, marginTop: spacing.xs, paddingTop: spacing.sm },
+  checkout: { flexDirection: "row", alignItems: "center", gap: spacing.md },
 });

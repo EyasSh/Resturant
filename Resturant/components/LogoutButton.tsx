@@ -1,39 +1,35 @@
-import CurvedButton from "./ui/CurvedButton";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { ThemedView } from "./ThemedView";
 import { NavigationProp } from '@/Routes/NavigationTypes';
 import { useNavigation } from '@react-navigation/native';
+import { Button, IconButton } from "@/components/ds";
+
 type LogoutProps = {
-    action:()=>void| Promise<void> | null
+    /** Called before leaving, e.g. to stop the SignalR connection. */
+    action?: () => void | Promise<void> | null
+    /** Shows a full-width "Log out" button instead of the round icon button. */
+    full?: boolean
 }
+
 /**
- * A button that clears AsyncStorage and navigates to the "Login" screen. If props.action is provided, it is called before navigating.
- *
- * @param {LogoutProps} props
- * @prop {()=>void| Promise<void> | null} action - An optional action to be called before navigating to the "Login" screen.
+ * Logs out: clears AsyncStorage, runs `action` (if given) and returns to the "Login" screen.
+ * The navigation history is reset so the back button can't return to a logged-in screen.
  *
  * @example
- * <LogoutButton action={()=>console.log("Logging out")} />
+ * <LogoutButton action={() => connection?.stop()} />
  */
-export default function LogoutButton(props:LogoutProps) {
+export default function LogoutButton(props: LogoutProps) {
     const navigation = useNavigation<NavigationProp>();
     const logout = async () => {
         await AsyncStorage.clear();
-        if(props.action) {
-            props.action();
+        try {
+            await props.action?.();
+        } catch (e) {
+            console.warn("Logout action failed:", e);
         }
-        navigation.navigate("Login");
-        
-
+        navigation.reset({ index: 0, routes: [{ name: "Login" }] });
     }
 
-    return (
-        <ThemedView style={{position:"relative",alignSelf:"center", width:"auto",height:"auto"}}>
-            <CurvedButton 
-                title="Logout" 
-                action={async()=>await logout()} 
-                style={{backgroundColor:"red"}} 
-            />
-        </ThemedView>
-    )
+    return props.full
+        ? <Button title="Log out" icon="log-out-outline" variant="danger" size="lg" fullWidth onPress={logout} />
+        : <IconButton icon="log-out-outline" variant="danger" accessibilityLabel="Log out" onPress={logout} />;
 }

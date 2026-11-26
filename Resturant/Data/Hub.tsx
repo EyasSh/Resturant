@@ -42,15 +42,15 @@ export class Connection {
 
     const connection = new signalR.HubConnectionBuilder()
       .withUrl(hubUrl, {
-        // force raw WebSockets (skip negotiate) and override Origin
-        transport: signalR.HttpTransportType.WebSockets,
-        skipNegotiation: true,
-        headers: {
-          // this must be a valid HTTP(S) origin, not a ws:// URL
-          Origin: `http://${ip.julian}:19006`,
-        },
+        // Negotiate first: WebSockets are preferred, but if a phone can't open one
+        // (network, proxy, Android quirks) SignalR falls back to Server-Sent Events / long polling over plain HTTP.
+        transport:
+          signalR.HttpTransportType.WebSockets |
+          signalR.HttpTransportType.ServerSentEvents |
+          signalR.HttpTransportType.LongPolling,
       })
       .withAutomaticReconnect()
+      .configureLogging(signalR.LogLevel.Warning)
       .build();
 
     try {

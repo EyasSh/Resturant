@@ -1,37 +1,29 @@
 import { useState, useEffect } from "react";
-import { ThemedView } from "@/components/ThemedView";
-import { ThemedText } from "@/components/ThemedText";
-import { StyleSheet, TouchableOpacity, View, ScrollView, ToastAndroid } from "react-native";
+import { StyleSheet, View } from "react-native";
 import axios from "axios";
 import ip from "@/Data/Addresses";
 import AsyncStorage from "@react-native-async-storage/async-storage";
-import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { FireWaiterParams } from "@/Types/FireWaiterParams";
-import CurvedButton from "@/components/ui/CurvedButton";
 import ShowMessageOnPlat from "@/components/ui/ShowMessageOnPlat";
+import { AppText, Avatar, Badge, Card, EmptyState, IconButton, Screen, spacing, useAppTheme } from "@/components/ds";
+
 /**
  * FireStaff Component
- * 
- * This component displays a list of waiters, along with a button to remove each waiter.
- * Upon removing a waiter, the component updates the list of waiters and re-fetches from the API.
- * 
+ *
+ * Lists the restaurant's waiters, each with a button to remove them.
+ * After a removal the list is updated right away and re-fetched from the API.
+ *
  * @returns JSX.Element
  */
 export default function FireStaff() {
     const [waiters, setWaiters] = useState<FireWaiterParams[]>([]);
+    const { colors } = useAppTheme();
 
 /**
  * Fetches the list of waiters from the server and updates the component's state.
- * 
- * @async
- * @returns {Promise<void>} A Promise that resolves when the waiters list is successfully
- * fetched and updated in the state, or rejects with an error if the request fails.
- * 
+ *
  * @remarks
- * This function retrieves the authentication token from AsyncStorage and uses it
- * to make an authorized GET request to the server. Upon successful response, it
- * maps the waiters' data to ensure proper handling of various field names and updates
- * the state with the list of waiters. If an error occurs, it is caught and handled.
+ * Maps the waiters' data to handle both `id`/`_id` and `name`/`Name` field names.
  */
     const fetchWaiters = async () => {
         try {
@@ -44,31 +36,23 @@ export default function FireStaff() {
             });
 
             if (res && res.status === 200) {
-                
-
-                // Ensure proper mapping (handling both `id` and `_id`)
                 setWaiters(res.data.map((waiter: any) => ({
                     id: waiter.id || waiter._id,
                     name: waiter.name || waiter.Name
                 })));
             }
-        } catch (error) {
-            
+        } catch {
+            // The empty state is shown instead
         }
     };
 
-
     /**
      * Removes a waiter from the restaurant's database.
-     * 
+     *
      * @param id The ID of the waiter to be removed.
-     * 
-     * @returns A Promise that resolves if the waiter was removed successfully, or rejects if there is an error.
-     * 
+     *
      * @remarks
-     * This function is called when a user clicks the "Remove" button on a waiter in the "Fire Staff" screen.
-     * It removes the waiter from the restaurant's database and updates the component's state immediately.
-     * It also re-fetches the list of waiters from the API to ensure consistency.
+     * Updates the list immediately and re-fetches it from the API to ensure consistency.
      */
     const RemoveWaiter = async (id: string) => {
         try {
@@ -80,95 +64,47 @@ export default function FireStaff() {
                 },
             });
             if(res && res.status===400){
-                
-                ShowMessageOnPlat(`${res.data}`);
+                ShowMessageOnPlat(`${res.data}`, "error");
                 return;
             }
             if (res && res.status === 200) {
-               
-                ToastAndroid.show("Removed Waiter Successfully", ToastAndroid.LONG);
-
-                // ✅ Remove from state immediately
+                ShowMessageOnPlat("Removed waiter successfully", "success");
                 setWaiters(prevWaiters => prevWaiters.filter(waiter => waiter.id !== id));
-
-                // ✅ Refetch from API to ensure consistency
                 fetchWaiters();
             }
         } catch (error) {
             console.error("Error removing waiter:", error);
-            ShowMessageOnPlat("Error removing waiter.");
+            ShowMessageOnPlat("Error removing waiter.", "error");
         }
     };
 
-    // ✅ useEffect similar to fetchMeals()
     useEffect(() => {
         fetchWaiters();
-    }, []); // ✅ Runs only on component mount
+    }, []);
 
     return (
-        <GestureHandlerRootView style={{ flex: 1 }}> 
-            <ThemedView style={styles.container}>
-                <ScrollView contentContainerStyle={styles.scrollContainer}>
-                    {waiters.length === 0 ? (
-                        <ThemedText style={styles.noWaitersText}>No waiters found.</ThemedText>
-                    ) : (
-                        waiters.map((waiter) => (
-                            <ThemedView key={waiter.id} style={styles.waiterBox}>
-                                <ThemedText style={styles.waiterText}>{waiter.name}</ThemedText>
-                                <CurvedButton 
-                                    style={styles.removeButton} 
-                                    action={() => RemoveWaiter(waiter.id)}
-                                    title="Remove"
-                                />
-                            </ThemedView>
-                        ))
-                    )}
-                </ScrollView>
-            </ThemedView>
-        </GestureHandlerRootView>
+        <Screen title="Remove worker" subtitle="Removed workers can no longer sign in.">
+            {waiters.length === 0 ? (
+                <EmptyState icon="people-outline" title="No waiters found" message="Workers you add will show up here." />
+            ) : (
+                <Card padded={false}>
+                    {waiters.map((waiter, index) => (
+                        <View key={waiter.id} style={[styles.row, index > 0 && { borderTopWidth: 1, borderTopColor: colors.border }]}>
+                            <Avatar name={waiter.name} size={42} />
+                            <View style={styles.flex}>
+                                <AppText variant="bodyStrong">{waiter.name}</AppText>
+                                <Badge label="Waiter" />
+                            </View>
+                            <IconButton icon="trash-outline" variant="danger" accessibilityLabel={`Remove ${waiter.name}`} onPress={() => RemoveWaiter(waiter.id)} />
+                        </View>
+                    ))}
+                </Card>
+            )}
+        </Screen>
     );
 }
 
 const styles = StyleSheet.create({
-    container: {
-        flex: 1,
-        alignItems: 'center',
-        justifyContent: 'center',
-        width: '100%',
-    },
-    scrollContainer: {
-        flexGrow: 1,
-        justifyContent: 'center',
-        alignItems: 'center',
-        paddingVertical: 20,
-    },
-    waiterBox: {
-        width: '90%',
-        padding: 15,
-        borderRadius: 10,
-        marginBottom: 10,
-        flexDirection: 'row',
-        alignItems: 'center',
-        justifyContent: 'space-between',
-        shadowColor: "#351fff",
-        shadowOffset: { width: 5, height: 5 }, // Higher shadow
-        shadowOpacity: 1, // Full opacity
-        shadowRadius: 10, // Spread out more
-        elevation: 20, // Higher elevation for Android
-        
-    },
-    waiterText: {
-        fontSize: 18,
-        fontWeight: 'bold',
-    },
-    removeButton: {
-        backgroundColor: '#ff4d4d',
-        padding: 10,
-        borderRadius: 5,
-    },
-    noWaitersText: {
-        fontSize: 20,
-        fontWeight: "bold",
-        color: "gray",
-    },
+    flex: { flex: 1, gap: 4 },
+    row: { flexDirection: "row", alignItems: "center", gap: spacing.sm, padding: spacing.md },
 });

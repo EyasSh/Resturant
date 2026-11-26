@@ -39,8 +39,29 @@ builder.Services.AddScoped<WaiterController>();
 builder.Services.AddScoped<EmailService>();
 //Security Manager Injection
 builder.Services.AddScoped<SecurityManager>();
+//Food picture APIs (TheMealDB / TheCocktailDB) with an in-memory cache of their answers
+builder.Services.AddMemoryCache();
+builder.Services.AddHttpClient<FoodImageService>(client =>
+{
+    client.Timeout = TimeSpan.FromSeconds(8);
+    client.DefaultRequestHeaders.UserAgent.ParseAdd("ResturantServer/1.0");
+});
 //Authentication Service
 builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
+//CORS: lets the app run in a browser (Expo web) and reach the server from another origin.
+//Phones don't need it. Only the websites listed in appsettings.json (Cors:AllowedOrigins) are allowed;
+//credentials are allowed because SignalR's browser client sends them.
+var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+builder.Services.AddCors(options =>
+{
+    options.AddPolicy("AppClients", policy => policy
+        .WithOrigins(allowedOrigins)
+        .AllowAnyHeader()
+        .AllowAnyMethod()
+        .AllowCredentials()
+        //The login token is sent in this header; browsers hide custom response headers unless exposed
+        .WithExposedHeaders("X-Auth-Token"));
+});
 
 // JWT Authentication Configuration
 builder.Services.AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
@@ -94,10 +115,10 @@ if (app.Environment.IsDevelopment())
 //Enabling access to the hub through a "/hub" endpoint
 app.MapHub<SocketService>("hub");
 app.UseHttpsRedirection();
-//Enabling CORS
-app.UseCors("AllowAllHosts");
 //Enabling routing
 app.UseRouting();
+//Enabling CORS (after routing so it also covers the hub and the controllers)
+app.UseCors("AppClients");
 //Enabling authentication and authorization
 app.UseAuthentication();
 app.UseAuthorization();

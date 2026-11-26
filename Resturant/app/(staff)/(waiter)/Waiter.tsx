@@ -1,7 +1,5 @@
-import { ThemedText } from '@/components/ThemedText';
-import { ThemedView } from '@/components/ThemedView';
 import React, { useEffect, useRef, useState } from 'react';
-import { StyleSheet, ToastAndroid, ScrollView } from 'react-native';
+import { StyleSheet, View } from 'react-native';
 import LogoutButton from '@/components/LogoutButton';
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as signalR from '@microsoft/signalr';
@@ -13,6 +11,7 @@ import { TableProps } from '@/components/TableCard';
 import { Order } from '@/Types/Order';
 import { Connection } from '@/Data/Hub';
 import ShowMessageOnPlat from '@/components/ui/ShowMessageOnPlat';
+import { AppText, Badge, Card, EmptyState, Screen, Section, spacing } from '@/components/ds';
 
 type Waiter = { id: string; name: string; email: string; phone: string };
 
@@ -95,7 +94,7 @@ export default function Waiter() {
             isOccupied: t.isOccupied,
             userName: t.userName,
           })));
-          ShowMessageOnPlat('Connected to the server');
+          ShowMessageOnPlat('Connected to the server', 'success');
         };
 
         /**
@@ -240,7 +239,7 @@ export default function Waiter() {
             AsyncStorage.setItem('orders', JSON.stringify(updated)).catch(() => {});
             return updated;
           });
-          ToastAndroid.show(`Order for table ${tblNum} is ready`, ToastAndroid.SHORT);
+          ShowMessageOnPlat(`Order for table ${tblNum} is ready`, 'success');
           // Customer devices handle nuking their own AsyncStorage["order"] when they receive this.
         };
 
@@ -339,47 +338,65 @@ export default function Waiter() {
     signalRConnection.invoke('MarkOrderAsReady', tableNumber).catch(() => {});
   };
 
-  return (
-    <ThemedView style={styles.safeArea}>
-      <ThemedView>
-        <ScrollView contentContainerStyle={styles.scrollContainer}>
-          <LogoutButton action={async () => await signalRConnection?.stop()} />
-          <ThemedText style={styles.text}>Hello {waiter?.name}</ThemedText>
+  const myTables = tables.filter((t) => !!waiter?.id && t.waiterid === waiter.id).length;
+  const occupied = tables.filter((t) => t.isOccupied).length;
+  const stats = [
+    { label: 'My tables', value: myTables },
+    { label: 'Occupied', value: occupied },
+    { label: 'Free', value: tables.length - occupied },
+  ];
 
-          {signalRConnection && tables.length > 0 ? (
-            <>
-              {tables.map((table) => (
-                <WaiterTableCard
-                  key={table.tableNumber}
-                  tableNumber={table.tableNumber}
-                  occupyAction={() => handleWaitTable(table.tableNumber)}
-                  leaveAction={() => handleLeaveTable(table.tableNumber)}
-                  peakOrderAction={() => handlePeakOrder(table.tableNumber)}
-                  markOrderReadyAction={() => handleMarkOrderReady(table.tableNumber)}
-                  peakNeedAction={() => handlePeakNeeds(table.tableNumber)}
-                  isOccupied={table.isOccupied}
-                  waiterid={table.waiterid}
-                  setter={setTables}
-                  userName={table.userName}
-                />
-              ))}
-            </>
-          ) : (
-            <ThemedText>An error occurred or there are no tables.</ThemedText>
-          )}
-        </ScrollView>
-      </ThemedView>
-    </ThemedView>
+  return (
+    <Screen back={false} right={<LogoutButton action={async () => await signalRConnection?.stop()} />}>
+      <View style={styles.header}>
+        <AppText variant="overline">Waiter</AppText>
+        <AppText variant="title">Hi, {waiter?.name ? waiter.name.split(' ')[0] : 'there'}</AppText>
+        <View style={styles.status}>
+          <Badge label={signalRConnection ? 'Live' : 'Connecting...'} tone={signalRConnection ? 'success' : 'neutral'} dot />
+        </View>
+      </View>
+
+      <View style={styles.stats}>
+        {stats.map((stat) => (
+          <Card key={stat.label} style={styles.stat}>
+            <AppText variant="title" color="primary">{stat.value}</AppText>
+            <AppText variant="caption">{stat.label}</AppText>
+          </Card>
+        ))}
+      </View>
+
+      <Section title="Tables">
+        {signalRConnection && tables.length > 0 ? (
+          tables.map((table) => (
+            <WaiterTableCard
+              key={table.tableNumber}
+              tableNumber={table.tableNumber}
+              occupyAction={() => handleWaitTable(table.tableNumber)}
+              leaveAction={() => handleLeaveTable(table.tableNumber)}
+              peakOrderAction={() => handlePeakOrder(table.tableNumber)}
+              markOrderReadyAction={() => handleMarkOrderReady(table.tableNumber)}
+              peakNeedAction={() => handlePeakNeeds(table.tableNumber)}
+              isOccupied={table.isOccupied}
+              waiterid={table.waiterid}
+              setter={setTables}
+              userName={table.userName}
+            />
+          ))
+        ) : (
+          <EmptyState
+            icon={signalRConnection ? 'grid-outline' : 'cloud-offline-outline'}
+            title={signalRConnection ? 'No tables yet' : 'Not connected'}
+            message={signalRConnection ? 'The owner hasn\'t added any tables.' : 'Couldn\'t reach the restaurant server.'}
+          />
+        )}
+      </Section>
+    </Screen>
   );
 }
 
 const styles = StyleSheet.create({
-  safeArea: { flex: 1 },
-  scrollContainer: {
-    paddingHorizontal: 20,
-    paddingTop: 40,
-    paddingBottom: 20,
-    alignItems: 'center',
-  },
-  text: { fontSize: 25, fontWeight: 'bold', marginBottom: 10, marginTop: 20 },
+  header: { gap: 2 },
+  status: { marginTop: spacing.xs },
+  stats: { flexDirection: 'row', gap: spacing.xs },
+  stat: { flex: 1, alignItems: 'center', gap: 2, paddingVertical: spacing.md },
 });

@@ -15,6 +15,11 @@ public class Meal
     public double Price { get; set; } = 0;
     [BsonElement("category")]
     public string Category { get; set; } = "";
+    /// <summary>
+    /// A picture of the meal from a free food picture API; null until one is found.
+    /// </summary>
+    [BsonElement("imageUrl")]
+    public string? ImageUrl { get; set; }
     public Meal() { }
     /// <summary>
     /// Initializes a new instance of the <see cref="Meal"/> class.

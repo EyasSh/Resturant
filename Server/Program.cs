@@ -49,13 +49,18 @@ builder.Services.AddHttpClient<FoodImageService>(client =>
 //Authentication Service
 builder.Services.AddSingleton<IHttpContextAccessor, HttpContextAccessor>();
 //CORS: lets the app run in a browser (Expo web) and reach the server from another origin.
-//Phones don't need it. Only the websites listed in appsettings.json (Cors:AllowedOrigins) are allowed;
-//credentials are allowed because SignalR's browser client sends them.
+//Phones don't need it. Allowed: the Expo web app opened from this PC or the home network
+//(any localhost / 10.x / 172.16-31.x / 192.168.x address on the Expo port), so a new IP needs no change here,
+//plus any extra websites listed in appsettings.json (Cors:AllowedOrigins).
+//Credentials are allowed because SignalR's browser client sends them.
 var allowedOrigins = builder.Configuration.GetSection("Cors:AllowedOrigins").Get<string[]>() ?? [];
+var expoWebPort = builder.Configuration.GetValue("Cors:ExpoWebPort", 8081);
 builder.Services.AddCors(options =>
 {
     options.AddPolicy("AppClients", policy => policy
-        .WithOrigins(allowedOrigins)
+        .SetIsOriginAllowed(origin =>
+            allowedOrigins.Contains(origin, StringComparer.OrdinalIgnoreCase) ||
+            IsHomeNetworkOrigin(origin, expoWebPort))
         .AllowAnyHeader()
         .AllowAnyMethod()
         .AllowCredentials()
@@ -148,6 +153,27 @@ app.MapControllers(); // Map API Controllers
 
 
 app.Run();
+
+/// <summary>
+/// Checks whether a browser origin is the Expo web app opened from this PC or the home network:
+/// http, on the Expo web port, with localhost or a private IPv4 address (10.x, 172.16-31.x, 192.168.x, 127.x).
+/// </summary>
+/// <param name="origin">The Origin header sent by the browser, e.g. "http://10.0.0.39:8081".</param>
+/// <param name="port">The port the Expo web app runs on.</param>
+/// <returns>True if the origin is on the home network; otherwise false.</returns>
+static bool IsHomeNetworkOrigin(string origin, int port)
+{
+    if (!Uri.TryCreate(origin, UriKind.Absolute, out var uri) || uri.Scheme != Uri.UriSchemeHttp || uri.Port != port)
+        return false;
+    if (uri.IsLoopback)
+        return true;
+    if (!System.Net.IPAddress.TryParse(uri.Host, out var ip) || ip.AddressFamily != System.Net.Sockets.AddressFamily.InterNetwork)
+        return false;
+    var b = ip.GetAddressBytes();
+    return b[0] == 10
+        || (b[0] == 172 && b[1] >= 16 && b[1] <= 31)
+        || (b[0] == 192 && b[1] == 168);
+}
 
 // Record for Weather Forecast
 record WeatherForecast(DateOnly Date, int TemperatureC, string? Summary)
